@@ -48,6 +48,19 @@ with tab_det:
     st.dataframe(pd.DataFrame([{k: r[k] for k in
                  ("model", "precision", "recall", "f1", "false_negative_rate")} for r in rows]),
                  width='stretch')
+    loso = det.get("leave_one_scenario_out")
+    if loso:
+        st.subheader("R2 — scénario Red jamais vu à l'entraînement")
+        st.caption("Chaque scénario est retiré de l'entraînement puis testé en entier. "
+                   "« vu » = même scénario avec le découpage aléatoire.")
+        st.dataframe(pd.DataFrame([{
+            "scénario retiré": sc,
+            "n": r["n_unseen_attacks"],
+            "RF rappel vu": r["random_forest"].get("recall_seen_random_split"),
+            "RF rappel jamais vu": r["random_forest"]["recall_unseen"],
+            "LR rappel jamais vu": r["logreg"]["recall_unseen"],
+            "RF FPR bénin": r["random_forest"]["fpr_benign"],
+        } for sc, r in loso.items()]), width='stretch')
     cols = st.columns(3)
     for col, img in zip(cols, ["cm_rf.png", "cm_mlp.png", "cm_logreg.png"]):
         if (FIGURES / img).exists():

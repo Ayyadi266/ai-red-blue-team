@@ -17,11 +17,15 @@ import json
 
 import joblib
 import numpy as np
+import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
 
-from .common import FIGURES_DIR, MODELS_DIR, REPORTS_DIR, ensure_dirs, get_logger
+from . import datagen as dg
+from .common import (DATA_RAW, FIGURES_DIR, MODELS_DIR, REPORTS_DIR, ensure_dirs,
+                     get_logger)
 from .metrics import classification_metrics, plot_confusion
 
 log = get_logger("module_c")
@@ -146,18 +150,78 @@ def train_unsupervised(ds, config):
             "kmeans_cluster_attack_rate": {int(k): round(float(v), 3) for k, v in attack_rate.items()}}
 
 
-def run(ds, config) -> dict:
+# --------------------------------------------------------------------------- #
+# R2 / B5 — leave-one-scenario-out: detect a Red scenario never seen in training #
+# --------------------------------------------------------------------------- #
+def leave_one_scenario_out(config, df: pd.DataFrame | None = None) -> dict:
+    """For each Red scenario, train WITHOUT any of its flows, test on all of them.
+
+    The random split used elsewhere lets every scenario appear in both train and
+    test, so it only measures recognition of *known* attacks. Requirement R2 asks
+    for evaluation on Red scenarios not used for training: this is that test.
+    Benign traffic is split once (75/25) so the benign false-positive rate is
+    measured on unseen benign flows too.
+    """
+    from .module_b_data import build_preprocessor, clean
+
+    if df is None:
+        df = pd.read_csv(DATA_RAW / "lab_flows.csv")
+    df = clean(df)
+    feat = dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES
+    lab, cat, seed = dg.LABEL_COLUMN, dg.CATEGORY_COLUMN, config["seed"]
+
+    ben_tr, ben_te = train_test_split(df[df[lab] == 0], test_size=0.25, random_state=seed)
+    out = {}
+    for sc in sorted(df.loc[df[lab] == 1, cat].unique()):
+        train = pd.concat([ben_tr, df[(df[lab] == 1) & (df[cat] != sc)]])
+        test = pd.concat([ben_te, df[df[cat] == sc]])
+        assert sc not in set(train[cat]), f"R2 violated: {sc} leaked into training"
+
+        pre = build_preprocessor()
+        Xtr, Xte = pre.fit_transform(train[feat]), pre.transform(test[feat])
+        if hasattr(Xtr, "toarray"):
+            Xtr, Xte = Xtr.toarray(), Xte.toarray()
+        held = (test[cat] == sc).to_numpy()
+
+        models = {
+            "random_forest": RandomForestClassifier(
+                n_estimators=config["detection"]["rf_estimators"],
+                class_weight="balanced_subsample", random_state=seed, n_jobs=-1),
+            "logreg": LogisticRegression(max_iter=1000, class_weight="balanced"),
+        }
+        res = {"n_unseen_attacks": int(held.sum())}
+        for name, model in models.items():
+            pred = model.fit(Xtr, train[lab]).predict(Xte)
+            res[name] = {"recall_unseen": round(float(pred[held].mean()), 4),
+                         "fpr_benign": round(float(pred[~held].mean()), 4)}
+        out[sc] = res
+    return out
+
+
+def _recall_by_category(y_pred, categories) -> dict:
+    """Per-scenario recall on the ordinary random split (scenario seen in training)."""
+    return {sc: round(float((y_pred[categories == sc] == 1).mean()), 4)
+            for sc in sorted(set(categories)) if sc != "benign"}
+
+
+def run(ds, config, raw_df: pd.DataFrame | None = None) -> dict:
     """Train every Module C model and persist a comparison table."""
     ensure_dirs()
     sup, rf, rf_proba = train_supervised(ds, config)
     unsup = train_unsupervised(ds, config)
     _, mlp_met, mlp_proba = train_mlp(ds, config)
 
+    loso = leave_one_scenario_out(config, raw_df)
+    seen = _recall_by_category((rf_proba >= 0.5).astype(int), ds.cat_test)
+    for sc, recall in seen.items():
+        loso[sc]["random_forest"]["recall_seen_random_split"] = recall
+
     comparison = {
         "supervised": sup,
         "unsupervised": {k: v for k, v in unsup.items() if k != "kmeans_cluster_attack_rate"},
         "neural_network": {"mlp": mlp_met},
         "kmeans_cluster_attack_rate": unsup["kmeans_cluster_attack_rate"],
+        "leave_one_scenario_out": loso,
     }
     (REPORTS_DIR / "module_c_results.json").write_text(
         json.dumps(comparison, indent=2), encoding="utf-8")
@@ -174,6 +238,13 @@ def _log_table(cmp):
     for r in rows:
         log.info("%-32s %7.3f %7.3f %7.3f %7.3f",
                  r["model"], r["precision"], r["recall"], r["f1"], r["false_negative_rate"])
+    log.info("R2 leave-one-scenario-out (recall on a scenario never seen in training):")
+    log.info("  %-11s %10s %10s %10s %8s", "scenario", "RF seen", "RF unseen", "LR unseen", "RF FPR")
+    for sc, r in cmp["leave_one_scenario_out"].items():
+        log.info("  %-11s %10.3f %10.3f %10.3f %8.3f", sc,
+                 r["random_forest"].get("recall_seen_random_split", float("nan")),
+                 r["random_forest"]["recall_unseen"], r["logreg"]["recall_unseen"],
+                 r["random_forest"]["fpr_benign"])
 
 
 def main():

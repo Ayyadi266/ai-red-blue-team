@@ -31,6 +31,21 @@ def test_module_c_supervised_reasonable(dataset, small_config):
     assert ((proba >= 0) & (proba <= 1)).all()
 
 
+def test_r2_leave_one_scenario_out(small_config):
+    """Audit #1 / R2: each Red scenario is evaluated without being in training."""
+    from redblue import datagen as dg
+    from redblue.module_c_detection import leave_one_scenario_out
+
+    df = dg.generate_dataset(small_config)
+    res = leave_one_scenario_out(small_config, df=df)
+    assert set(res) == set(small_config["data"]["attack_mix"])     # every scenario held out
+    for sc, r in res.items():
+        assert r["n_unseen_attacks"] > 0
+        for model in ("random_forest", "logreg"):
+            assert 0.0 <= r[model]["recall_unseen"] <= 1.0
+            assert 0.0 <= r[model]["fpr_benign"] <= 1.0
+
+
 def test_module_d_soar_is_simulated(dataset, small_config):
     from redblue.module_c_detection import train_supervised
     from redblue.module_d_soar import run

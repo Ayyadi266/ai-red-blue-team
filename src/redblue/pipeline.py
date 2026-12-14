@@ -98,6 +98,17 @@ def _write_evidence_matrix(s: dict):
         lines.append(f"| {r['model']} | {r['precision']} | {r['recall']} | "
                      f"{r['f1']} | {r['false_negative_rate']} |")
     lines += [
+        "\n## R2 — leave-one-scenario-out (scenario never seen in training)\n",
+        "Each Red scenario is removed entirely from training, then the detector is "
+        "tested on all of its flows. *Seen* = same scenario under the random split.\n",
+        "| held-out scenario | n | RF recall seen | RF recall unseen | LR recall unseen | RF benign FPR |",
+        "|---|---|---|---|---|---|",
+    ]
+    for sc, r in det["leave_one_scenario_out"].items():
+        rf = r["random_forest"]
+        lines.append(f"| {sc} | {r['n_unseen_attacks']} | {rf.get('recall_seen_random_split', '—')} | "
+                     f"**{rf['recall_unseen']}** | {r['logreg']['recall_unseen']} | {rf['fpr_benign']} |")
+    lines += [
         "\n## Module A — AI assistant vs rule (macro-F1)\n",
         f"- AI assistant: {s['module_a_redteam']['ai_assistant']['macro_f1']}",
         f"- rule baseline: {s['module_a_redteam']['rule_baseline']['macro_f1']}\n",
