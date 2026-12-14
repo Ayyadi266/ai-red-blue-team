@@ -94,6 +94,10 @@ with tab_adv:
     if e.get("table"):
         st.markdown("**E4 — rappel, FNR et F1, avant/après défense, propre et sous attaque**")
         st.dataframe(pd.DataFrame(e["table"]), width='stretch')
+    if e.get("input_validation"):
+        st.markdown("**E5(b) — validation des entrées à l'inférence** "
+                    "(modèle non défendu, mesurée séparément de l'entraînement adversarial)")
+        st.dataframe(pd.DataFrame(e["input_validation"]), width='stretch')
 
 # ---- RL --------------------------------------------------------------------
 with tab_rl:

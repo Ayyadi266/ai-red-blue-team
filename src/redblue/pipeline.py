@@ -74,6 +74,8 @@ def run_all(config: dict | None = None) -> dict:
             "recall_recovered": e["defended_adversarial_training"]["recall_recovered_vs_undefended"],
             # E4: full metrics per condition (clean / under attack, before / after defense)
             "table": _adv_table(e),
+            # E5(b): input validation measured on its own (undefended model)
+            "input_validation": _validation_table(e["input_validation"]),
         },
         "rl_experiment": rl["avg_reward"],
         "second_framework_tf": tf_mini["tensorflow_mini_mlp"],
@@ -97,6 +99,24 @@ def _adv_table(e: dict) -> list[dict]:
                          "recall": m["recall"], "fnr": m["false_negative_rate"],
                          "f1": m["f1"], "precision": m["precision"],
                          "fp": m["confusion_matrix"]["fp"], "fn": m["confusion_matrix"]["fn"]})
+    return rows
+
+
+def _validation_table(v: dict) -> list[dict]:
+    """Flatten E5(b) input-validation results: one row per attacker x mode."""
+    rows = []
+    for att, label in (("naive_attacker", "naive (ignores domain)"),
+                       ("domain_aware_attacker", "domain-aware (E3)"),
+                       ("clean_cost", "no attack (clean)")):
+        block = v[att]
+        ood = block.get("out_of_domain_rate", block.get("clean_out_of_domain_rate"))
+        for mode in ("no_validation", "validation_clip", "validation_reject"):
+            m = block.get(mode)
+            if m is None:
+                continue
+            rows.append({"attacker": label, "validation": mode.replace("validation_", ""),
+                         "out_of_domain_rate": ood, "recall": m["recall"], "f1": m["f1"],
+                         "fp": m["confusion_matrix"]["fp"]})
     return rows
 
 
@@ -143,6 +163,15 @@ def _write_evidence_matrix(s: dict):
           f"{r['precision']} | {r['fp']} | {r['fn']} |" for r in adv["table"]],
         f"\nUndefended recall drop under attack: **{adv['undefended_recall_drop']}** · "
         f"recovered by adversarial training: **+{adv['recall_recovered']}**\n",
+        "### E5(b) — input validation at inference (undefended model, measured separately)\n",
+        "Validator learned on the training split: numeric range + one-hot integrity. "
+        "`clip` projects the input back into the domain; `reject` flags out-of-domain "
+        "input for analyst review (fail-closed).\n",
+        "| attacker | validation | out-of-domain rate | recall | F1 | FP |",
+        "|---|---|---|---|---|---|",
+        *[f"| {r['attacker']} | {r['validation']} | {r['out_of_domain_rate']} | {r['recall']} | "
+          f"{r['f1']} | {r['fp']} |" for r in adv["input_validation"]],
+        "",
         "## RL triage (avg reward/alert)\n",
         f"- Q-learning: {s['rl_experiment']['q_learning']} vs "
         f"best baseline {max(v for k,v in s['rl_experiment'].items() if k!='q_learning')}\n",

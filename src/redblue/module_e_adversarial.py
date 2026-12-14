@@ -8,7 +8,10 @@ Owners: Red Team for E1-E4 (threat, perturbations, measurement),
   E3 keep business constraints: feature domains, categorical structure frozen,
      perturbations clipped to the valid range seen in training (plausibility)
   E4 compare before/after: attack recall, false-negative rate, F1
-  E5 implement a defense (input validation + adversarial training) and measure it
+  E5 implement defenses and measure each one SEPARATELY:
+     (a) adversarial training (retrain on adversarial attack flows);
+     (b) input validation at inference (InputValidator: clip or reject inputs
+         outside the training domain / with a broken one-hot block)
   E6 use ART (Adversarial Robustness Toolbox) for a reproducible attack
 
 Threat model (E1): an attacker who knows the feature space and nudges *attack*
@@ -89,8 +92,67 @@ def _project_valid(X_adv, ds):
     return np.clip(X_adv, lo, hi).astype(np.float32)
 
 
-def _attack(clf, X, ds, config):
-    """E2/E6 — craft bounded, valid adversarial examples with ART PGD."""
+class InputValidator:
+    """E5(b) — validation of model inputs at inference time.
+
+    Learned from the TRAINING split only:
+      * numeric features must lie in the [min, max] range seen in training;
+      * each categorical one-hot block (proto, service) must contain exactly one 1.
+
+    mode="clip"   : project the input back into the valid domain, then predict.
+    mode="reject" : do not trust the model on out-of-domain input — flag it as
+                    an alert for analyst review (fail-closed), i.e. predict 1.
+    """
+
+    def __init__(self, ds, mode: str = "clip", tol: float = 1e-6):
+        assert mode in ("clip", "reject")
+        self.mode, self.tol = mode, tol
+        self.lo, self.hi = ds.feature_ranges[0], ds.feature_ranges[1]
+        names = list(ds.feature_names)
+        self.num_idx = np.array([i for i, n in enumerate(names) if not n.startswith("cat__")])
+        groups: dict[str, list[int]] = {}
+        for i, n in enumerate(names):
+            if n.startswith("cat__"):
+                groups.setdefault(n[len("cat__"):].split("_", 1)[0], []).append(i)
+        self.cat_groups = list(groups.values())
+
+    def out_of_domain(self, X) -> np.ndarray:
+        """Boolean mask: True where the input violates the training domain."""
+        x_num = X[:, self.num_idx]
+        bad = ((x_num < self.lo[self.num_idx] - self.tol) |
+               (x_num > self.hi[self.num_idx] + self.tol)).any(axis=1)
+        for g in self.cat_groups:
+            block = X[:, g]
+            onehot_ok = np.isclose(block.sum(axis=1), 1.0) & \
+                np.isin(np.round(block, 6), (0.0, 1.0)).all(axis=1)
+            bad |= ~onehot_ok
+        return bad
+
+    def clip(self, X) -> np.ndarray:
+        """Project onto the valid domain (numeric clip + one-hot repair by argmax)."""
+        X = X.copy()
+        X[:, self.num_idx] = np.clip(X[:, self.num_idx], self.lo[self.num_idx], self.hi[self.num_idx])
+        for g in self.cat_groups:
+            winner = X[:, g].argmax(axis=1)
+            X[:, g] = 0.0
+            X[np.arange(len(X)), np.array(g)[winner]] = 1.0
+        return X.astype(np.float32)
+
+    def predict(self, clf, X) -> np.ndarray:
+        if self.mode == "clip":
+            return clf.predict(self.clip(X)).argmax(1)
+        pred = clf.predict(X).argmax(1)
+        pred[self.out_of_domain(X)] = 1          # fail-closed: send to analyst review
+        return pred
+
+
+def _attack(clf, X, ds, config, respect_domain: bool = True):
+    """E2/E6 — craft bounded adversarial examples with ART PGD.
+
+    respect_domain=True  : the E3 attacker — results projected into the valid domain.
+    respect_domain=False : a naive attacker who only respects the epsilon budget and
+                           may leave the training domain (used to measure E5(b)).
+    """
     from art.attacks.evasion import ProjectedGradientDescent
 
     rng = ds.feature_ranges[1] - ds.feature_ranges[0]          # per-feature range
@@ -108,19 +170,48 @@ def _attack(clf, X, ds, config):
         verbose=False,
     )
     X_adv = atk.generate(x=X.astype(np.float32), mask=mask)
-    return _project_valid(X_adv, ds)
+    return _project_valid(X_adv, ds) if respect_domain else X_adv.astype(np.float32)
 
 
-def _under_attack_metrics(clf, X_adv, atk_idx, ds) -> dict:
+def _under_attack_metrics(clf, X_adv, atk_idx, ds, predict=None) -> dict:
     """E4 — full metrics on the test set where every attack flow is replaced by
     its adversarial version (benign flows untouched).
 
     Gives recall, FNR, F1, precision and FPR under attack, not just recall:
     recall here is identical to recall on the attacked flows alone.
+    ``predict(clf, X)`` lets a defense (e.g. InputValidator) sit in front of clf.
     """
     X = ds.X_test.copy()
     X[atk_idx] = X_adv
-    return classification_metrics(ds.y_test, clf.predict(X).argmax(1))
+    pred = predict(clf, X) if predict else clf.predict(X).argmax(1)
+    return classification_metrics(ds.y_test, pred)
+
+
+def _evaluate_input_validation(base, X_atk, atk_idx, ds, config) -> dict:
+    """E5(b) — measure input validation on its own (no adversarial training).
+
+    Two attackers against the SAME undefended model:
+      * naive: respects only the epsilon budget, may leave the training domain;
+      * domain-aware (E3): projects into the valid domain — validation by
+        construction cannot see it, and we report that rather than hide it.
+    Plus the cost on clean traffic (rejected benign flows become false positives).
+    """
+    clip_v, reject_v = InputValidator(ds, "clip"), InputValidator(ds, "reject")
+    out = {}
+    for name, respect in (("naive_attacker", False), ("domain_aware_attacker", True)):
+        X_adv = _attack(base, X_atk, ds, config, respect_domain=respect)
+        out[name] = {
+            "out_of_domain_rate": round(float(reject_v.out_of_domain(X_adv).mean()), 4),
+            "no_validation": _under_attack_metrics(base, X_adv, atk_idx, ds),
+            "validation_clip": _under_attack_metrics(base, X_adv, atk_idx, ds, clip_v.predict),
+            "validation_reject": _under_attack_metrics(base, X_adv, atk_idx, ds, reject_v.predict),
+        }
+    out["clean_cost"] = {
+        "clean_out_of_domain_rate": round(float(reject_v.out_of_domain(ds.X_test).mean()), 4),
+        "validation_clip": classification_metrics(ds.y_test, clip_v.predict(base, ds.X_test)),
+        "validation_reject": classification_metrics(ds.y_test, reject_v.predict(base, ds.X_test)),
+    }
+    return out
 
 
 def run(ds, config) -> dict:
@@ -142,7 +233,10 @@ def run(ds, config) -> dict:
     adv_met_undef = _under_attack_metrics(base, X_adv, atk_idx, ds)
     recall_before = adv_met_undef["recall"]
 
-    # ---- E5 defense: adversarial training + input validation ---------------
+    # ---- E5(b) input validation at inference, measured on its own -----------
+    validation = _evaluate_input_validation(base, X_atk, atk_idx, ds, config)
+
+    # ---- E5(a) adversarial training, measured on its own --------------------
     # Build adversarial training data from TRAIN attacks, add to the training set.
     tr_atk = ds.X_train[ds.y_train == 1]
     X_adv_train = _attack(base, tr_atk, ds, config)
@@ -156,7 +250,6 @@ def run(ds, config) -> dict:
 
     # E6 — re-attack the DEFENDED model (honest evaluation: attack adapts).
     X_adv_def = _attack(defended, X_atk, ds, config)
-    # Input validation is implicit: _project_valid already clipped to valid domain.
     adv_met_def = _under_attack_metrics(defended, X_adv_def, atk_idx, ds)
     recall_after = adv_met_def["recall"]
     clean_pred_def = defended.predict(ds.X_test).argmax(1)
@@ -181,6 +274,7 @@ def run(ds, config) -> dict:
             "attack_recall_under_attack": round(recall_after, 4),
             "recall_recovered_vs_undefended": round(recall_after - recall_before, 4),
         },
+        "input_validation": validation,
     }
     (REPORTS_DIR / "module_e_results.json").write_text(
         json.dumps(result, indent=2), encoding="utf-8")
@@ -195,6 +289,16 @@ def run(ds, config) -> dict:
                     ("defended clean", clean_met_def), ("defended attacked", adv_met_def)]:
         log.info("  %-17s %8.3f %8.3f %8.3f %8.3f %6d", name, m["recall"],
                  m["false_negative_rate"], m["f1"], m["precision"], m["confusion_matrix"]["fp"])
+    log.info("E5(b) input validation (undefended model, no adversarial training):")
+    for att in ("naive_attacker", "domain_aware_attacker"):
+        v = validation[att]
+        log.info("  %-22s OOD=%.3f  recall: none=%.3f clip=%.3f reject=%.3f", att,
+                 v["out_of_domain_rate"], v["no_validation"]["recall"],
+                 v["validation_clip"]["recall"], v["validation_reject"]["recall"])
+    cc = validation["clean_cost"]
+    log.info("  clean cost: OOD=%.4f  FP clip=%d reject=%d", cc["clean_out_of_domain_rate"],
+             cc["validation_clip"]["confusion_matrix"]["fp"],
+             cc["validation_reject"]["confusion_matrix"]["fp"])
     return result
 
 

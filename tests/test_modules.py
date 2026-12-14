@@ -91,3 +91,27 @@ def test_module_e_attack_degrades_recall(dataset, small_config):
         assert {"recall", "false_negative_rate", "f1"} <= set(ua)
         assert abs(ua["false_negative_rate"] - (1 - ua["recall"])) < 1e-3
         assert ua["recall"] == res[model]["attack_recall_under_attack"]
+    # E5(b) (audit #8): input validation measured separately, for both attackers
+    v = res["input_validation"]
+    for att in ("naive_attacker", "domain_aware_attacker"):
+        assert {"no_validation", "validation_clip", "validation_reject"} <= set(v[att])
+    # the E3 attacker stays in-domain, so validation cannot see it
+    assert v["domain_aware_attacker"]["out_of_domain_rate"] == 0.0
+    # reject is fail-closed: it can only raise recall vs no validation
+    assert (v["naive_attacker"]["validation_reject"]["recall"]
+            >= v["naive_attacker"]["no_validation"]["recall"])
+
+
+def test_input_validator_clip_and_reject(dataset):
+    """E5(b): out-of-domain numerics and broken one-hot blocks are caught and repaired."""
+    from redblue.module_e_adversarial import InputValidator
+
+    clip_v = InputValidator(dataset, "clip")
+    X = dataset.X_test[:5].copy()
+    assert not clip_v.out_of_domain(dataset.X_train).any()      # train is in-domain by definition
+    X[0, clip_v.num_idx[0]] = dataset.feature_ranges[1][clip_v.num_idx[0]] + 100.0  # numeric too high
+    X[1, clip_v.cat_groups[0]] = 0.0                                                   # empty one-hot
+    bad = clip_v.out_of_domain(X)
+    assert bad[0], "numeric value above the training max must be out-of-domain"
+    assert bad[1], "an all-zero one-hot block must be out-of-domain"
+    assert not clip_v.out_of_domain(clip_v.clip(X)).any()       # clip repairs both
