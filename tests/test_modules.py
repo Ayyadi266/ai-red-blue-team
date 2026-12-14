@@ -12,9 +12,11 @@ def test_metrics_basic():
 
 def test_module_a_ai_beats_or_matches_rule(small_config):
     from redblue import datagen as dg, module_a_redteam
-    df = dg.generate_dataset(small_config)
-    df[dg.NUMERIC_FEATURES] = df[dg.NUMERIC_FEATURES].fillna(df[dg.NUMERIC_FEATURES].median())
+    df = dg.generate_dataset(small_config)      # raw: contains duplicates + NaNs
     res = module_a_redteam.run(small_config, df=df)
+    # Audit #10: dedup happens before the split, so nothing leaks train -> test.
+    assert res["data"]["rows_after_dedup"] < res["data"]["raw_rows"]
+    assert res["data"]["train_test_shared_rows"] == 0
     ai = res["comparison"]["ai_assistant"]["macro_f1"]
     rule = res["comparison"]["rule_baseline"]["macro_f1"]
     assert ai >= rule - 1e-9          # the learned assistant should not lose to the rule

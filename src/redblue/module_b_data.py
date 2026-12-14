@@ -97,6 +97,17 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def build_preprocessor() -> ColumnTransformer:
+    """The single feature transform shared by Modules A, B (and so C, D, E).
+
+    Always fit it on a training split only (B4).
+    """
+    return ColumnTransformer([
+        ("num", StandardScaler(), dg.NUMERIC_FEATURES),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), dg.CATEGORICAL_FEATURES),
+    ])
+
+
 def _assert_no_leakage(df_train, df_test):
     """B5: identifiers dropped, and no feature is derived from the label."""
     assert "flow_id" not in df_train.columns, "flow_id must be dropped before modelling"
@@ -140,10 +151,7 @@ def prepare(config: dict, df: pd.DataFrame | None = None, save: bool = True) -> 
     _assert_no_leakage(Xtr.assign(flow_id_dropped=0).drop(columns=["flow_id_dropped"]), Xte)
 
     # Fit transforms on TRAIN ONLY (B4).
-    pre = ColumnTransformer([
-        ("num", StandardScaler(), dg.NUMERIC_FEATURES),
-        ("cat", OneHotEncoder(handle_unknown="ignore"), dg.CATEGORICAL_FEATURES),
-    ])
+    pre = build_preprocessor()
     Xtr_t = pre.fit_transform(Xtr)
     Xva_t = pre.transform(Xva)
     Xte_t = pre.transform(Xte)

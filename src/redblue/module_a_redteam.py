@@ -18,14 +18,13 @@ import json
 
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from . import datagen as dg
+from . import module_b_data
 from .common import DATA_RAW, REPORTS_DIR, ensure_dirs, get_logger
 
 log = get_logger("module_a")
@@ -48,10 +47,7 @@ def rule_based_classifier(row) -> str:
 
 
 def _ai_pipeline(seed, n_estimators=300):
-    pre = ColumnTransformer([
-        ("num", StandardScaler(), dg.NUMERIC_FEATURES),
-        ("cat", OneHotEncoder(handle_unknown="ignore"), dg.CATEGORICAL_FEATURES),
-    ])
+    pre = module_b_data.build_preprocessor()     # same transform as Module B
     clf = RandomForestClassifier(n_estimators=n_estimators, random_state=seed,
                                  class_weight="balanced_subsample", n_jobs=-1)
     return Pipeline([("pre", pre), ("clf", clf)])
@@ -63,12 +59,18 @@ def run(config, df: pd.DataFrame | None = None) -> dict:
     seed = config["seed"]
     if df is None:
         df = pd.read_csv(DATA_RAW / "lab_flows.csv")
-        df[dg.NUMERIC_FEATURES] = df[dg.NUMERIC_FEATURES].fillna(
-            df[dg.NUMERIC_FEATURES].median())
 
-    X = df[dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES]
+    # Reuse Module B's cleaning (dedup on features + imputation) BEFORE the split,
+    # so no identical flow can sit in both train and test (B5 / audit #10).
+    n_raw = len(df)
+    df = module_b_data.clean(df)
+
+    feat = dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES
+    X = df[feat]
     y = df[dg.CATEGORY_COLUMN]                 # multiclass: benign + 4 scenarios
     Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, stratify=y, random_state=seed)
+    n_shared = len(Xte.merge(Xtr.drop_duplicates(), how="inner", on=feat))
+    assert n_shared == 0, f"Module A train/test share {n_shared} identical rows"
 
     # ---- AI assistant (multiclass classification of observations) ----------
     ai = _ai_pipeline(seed, config["detection"]["rf_estimators"])
@@ -115,6 +117,8 @@ def run(config, df: pd.DataFrame | None = None) -> dict:
                  rank, p["scenario"], p["severity"], p["mean_confidence"], p["priority_score"])
 
     result = {"comparison": comparison, "scenario_priority": prio,
+              "data": {"raw_rows": n_raw, "rows_after_dedup": len(df),
+                       "train_test_shared_rows": n_shared},
               "note": "AI assistant only classifies/ranks collected observations and "
                       "selects among pre-approved scenarios; it never auto-exploits."}
     (REPORTS_DIR / "module_a_results.json").write_text(
