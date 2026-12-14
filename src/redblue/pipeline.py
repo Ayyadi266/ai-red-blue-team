@@ -1,0 +1,131 @@
+"""End-to-end orchestration — the section 9 demonstration pipeline.
+
+Runs the full chain and writes a consolidated summary + an evidence matrix:
+
+  1. a controlled event is produced in the lab (or a trace is replayed)  -> datagen
+  2. the collector records events with timestamps and usable features    -> Module B
+  3. the AI detector classifies / flags observations                     -> Module C
+  4. a SOAR playbook is selected and a response is SIMULATED and traced   -> Module D
+  5. a valid adversarial variant is measured; a defense is applied        -> Module E
+
+Modules A (Red assistant), the RL experiment and the TF mini-example are included
+so one run produces every deliverable's evidence.
+"""
+from __future__ import annotations
+
+import json
+
+from .common import (REPORTS_DIR, DATA_RAW, ensure_dirs, get_logger, load_config,
+                     set_seed)
+
+log = get_logger("pipeline")
+
+
+def run_all(config: dict | None = None) -> dict:
+    cfg = config or load_config()
+    set_seed(cfg["seed"])
+    ensure_dirs()
+
+    from . import datagen as dg
+    from . import module_a_redteam, module_b_data, module_c_detection
+    from . import module_d_soar, module_e_adversarial, rl_experiment
+    from . import second_framework_tf
+
+    # Step 1 — lab event generation (Red Team scenarios -> traces).
+    raw = DATA_RAW / "lab_flows.csv"
+    if not raw.exists():
+        df = dg.generate_dataset(cfg)
+        df.to_csv(raw, index=False)
+    log.info("[1/5] lab traces ready: %s", raw)
+
+    # Module A — AI-assisted Red Team (scenario prioritization vs rule).
+    a = module_a_redteam.run(cfg)
+
+    # Step 2 — collection, preparation, quality (Module B).
+    ds = module_b_data.prepare(cfg)
+    log.info("[2/5] data prepared: train=%s test=%s", ds.X_train.shape, ds.X_test.shape)
+
+    # Step 3 — detection (Module C).
+    c = module_c_detection.run(ds, cfg)
+    log.info("[3/5] detection trained")
+
+    # Step 4 — SOAR simulated response on the Random-Forest alerts (Module D).
+    d = module_d_soar.run(ds.raw_test, c["rf_proba"], cfg)
+    log.info("[4/5] SOAR handled %d alerts (simulated)", d["summary"]["total_alerts"])
+
+    # Lighter required pieces.
+    rl = rl_experiment.run(cfg)
+    tf_mini = second_framework_tf.run(ds, cfg)
+
+    # Step 5 — adversarial robustness + defense (Module E).
+    e = module_e_adversarial.run(ds, cfg)
+    log.info("[5/5] adversarial before/after measured")
+
+    summary = {
+        "module_a_redteam": a["comparison"],
+        "module_a_scenario_priority": a["scenario_priority"],
+        "module_c_detection": c["comparison"],
+        "module_d_soar": d["summary"],
+        "module_e_adversarial": {
+            "undefended_recall_drop": e["undefended"]["recall_drop"],
+            "undefended_attack_recall_under_attack": e["undefended"]["attack_recall_under_attack"],
+            "defended_attack_recall_under_attack":
+                e["defended_adversarial_training"]["attack_recall_under_attack"],
+            "recall_recovered": e["defended_adversarial_training"]["recall_recovered_vs_undefended"],
+        },
+        "rl_experiment": rl["avg_reward"],
+        "second_framework_tf": tf_mini["tensorflow_mini_mlp"],
+    }
+    (REPORTS_DIR / "pipeline_summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8")
+    _write_evidence_matrix(summary)
+    return summary
+
+
+def _write_evidence_matrix(s: dict):
+    """A compact before/after + per-module evidence table (markdown)."""
+    det = s["module_c_detection"]
+    adv = s["module_e_adversarial"]
+    lines = [
+        "# Evidence matrix — end-to-end run\n",
+        "## Module C — detection (test set)\n",
+        "| model | precision | recall | F1 | FNR |",
+        "|---|---|---|---|---|",
+    ]
+    for r in [det["supervised"]["logreg"], det["supervised"]["random_forest"],
+              det["unsupervised"]["isolation_forest"], det["unsupervised"]["kmeans"],
+              det["neural_network"]["mlp"]]:
+        lines.append(f"| {r['model']} | {r['precision']} | {r['recall']} | "
+                     f"{r['f1']} | {r['false_negative_rate']} |")
+    lines += [
+        "\n## Module A — AI assistant vs rule (macro-F1)\n",
+        f"- AI assistant: {s['module_a_redteam']['ai_assistant']['macro_f1']}",
+        f"- rule baseline: {s['module_a_redteam']['rule_baseline']['macro_f1']}\n",
+        "## Module D — SOAR (simulated)\n",
+        f"- alerts handled: {s['module_d_soar']['total_alerts']} "
+        f"(priority {s['module_d_soar']['by_priority']})",
+        f"- playbooks: {s['module_d_soar']['by_playbook']}\n",
+        "## Module E — adversarial robustness (attack-class recall)\n",
+        "| condition | recall under attack |",
+        "|---|---|",
+        f"| undefended | {adv['undefended_attack_recall_under_attack']} |",
+        f"| defended (adversarial training) | {adv['defended_attack_recall_under_attack']} |",
+        f"\nUndefended recall drop under attack: **{adv['undefended_recall_drop']}** · "
+        f"recovered by defense: **+{adv['recall_recovered']}**\n",
+        "## RL triage (avg reward/alert)\n",
+        f"- Q-learning: {s['rl_experiment']['q_learning']} vs "
+        f"best baseline {max(v for k,v in s['rl_experiment'].items() if k!='q_learning')}\n",
+        "## Second framework (TensorFlow/Keras MLP)\n",
+        f"- F1: {s['second_framework_tf']['f1']}",
+    ]
+    (REPORTS_DIR / "evidence_matrix.md").write_text("\n".join(lines), encoding="utf-8")
+    log.info("Wrote evidence matrix -> %s", REPORTS_DIR / "evidence_matrix.md")
+
+
+def main():
+    summary = run_all()
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

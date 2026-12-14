@@ -1,0 +1,35 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Generated artifacts (reproducible from code — not committed)
+outputs/
+data/raw/*.csv
+data/processed/*.csv
+data/processed/*.npz
+*.joblib
+*.pt
+*.keras
+*.h5
+
+# Never commit secrets or real data (safety rule, section 3)
+*.env
+.env
+secrets*
+credentials*
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,1994 @@
+% =====================================================================
+%  RAPPORT TECHNIQUE — AI-Powered Red Team & Blue Team
+%  EMSI · 5e annee CIR · Projet de fin de module « IA pour la cybersecurite »
+%
+%  Compilation (2 passes, pour la table des matieres et les references) :
+%     latexmk -pdf rapport.tex
+%  ou :
+%     pdflatex rapport.tex && pdflatex rapport.tex
+%
+%  Les matrices de confusion sont lues dans ../../outputs/figures/
+%  (generees par « python run_demo.py »). Si elles sont absentes,
+%  un cadre de remplacement s'affiche : la compilation ne casse pas.
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
+
+% ---------------------------------------------------------------------
+%  Encodage, langue, polices
+% ---------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% ---------------------------------------------------------------------
+%  Mise en page
+% ---------------------------------------------------------------------
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.3cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% ---------------------------------------------------------------------
+%  Maths, tableaux, figures, code
+% ---------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,calc,fit,backgrounds,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usepackage[most]{tcolorbox}
+
+% hyperref en dernier
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\hypersetup{
+  pdftitle={AI-Powered Red Team \& Blue Team -- Rapport technique},
+  pdfauthor={Mohammed Ayyadi, Soufian Lahfia, Haytam Lzaar},
+  pdfsubject={Projet de fin de module -- IA pour la cybersecurite (EMSI)},
+}
+
+% ---------------------------------------------------------------------
+%  A PERSONNALISER
+% ---------------------------------------------------------------------
+\newcommand{\encadrant}{Pr.~[Nom de l'encadrant(e)]}
+\newcommand{\anneeuniv}{2026--2027}
+
+% ---------------------------------------------------------------------
+%  Couleurs (bleu nuit repris du cahier des charges)
+% ---------------------------------------------------------------------
+\definecolor{emsinavy}{HTML}{0B2545}
+\definecolor{emsisteel}{HTML}{13315C}
+\definecolor{emsilight}{HTML}{EEF2F7}
+\definecolor{redteam}{HTML}{B23A48}
+\definecolor{redlight}{HTML}{F8E5E8}
+\definecolor{blueteam}{HTML}{1F6FB2}
+\definecolor{bluelight}{HTML}{E3EFFA}
+\definecolor{greenok}{HTML}{2E7D4F}
+\definecolor{greenlight}{HTML}{E4F3EA}
+\definecolor{amber}{HTML}{C77C02}
+\definecolor{amberlight}{HTML}{FDF3E1}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codegray}{HTML}{6A737D}
+
+% ---------------------------------------------------------------------
+%  Titres de chapitres et sections
+% ---------------------------------------------------------------------
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\color{emsinavy}}
+  {\large\scshape Chapitre~\thechapter}
+  {4pt}
+  {\Huge\bfseries}
+  [\vspace{4pt}{\color{emsisteel}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{22pt}
+\titleformat{\section}{\normalfont\sffamily\Large\bfseries\color{emsinavy}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\sffamily\large\bfseries\color{emsisteel}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\sffamily\normalsize\bfseries\color{emsisteel}}{\thesubsubsection}{0.8em}{}
+
+% ---------------------------------------------------------------------
+%  En-tetes et pieds de page
+% ---------------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{emsisteel}AI-Powered Red Team \& Blue Team}
+\fancyhead[R]{\small\sffamily\color{emsisteel}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\sffamily\thepage}
+\fancyfoot[R]{\small\sffamily\color{codegray}EMSI · 5\textsuperscript{e} CIR}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{emsisteel}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\sffamily\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% ---------------------------------------------------------------------
+%  Legendes
+% ---------------------------------------------------------------------
+\captionsetup{font=small,labelfont={bf,sf,color=emsinavy},format=hang}
+
+% ---------------------------------------------------------------------
+%  Macros utilitaires
+% ---------------------------------------------------------------------
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\req}[1]{\textsf{\textbf{\color{emsisteel}#1}}}
+\newcommand{\red}{\textcolor{redteam}{\textsf{\textbf{Red Team}}}}
+\newcommand{\blue}{\textcolor{blueteam}{\textsf{\textbf{Blue Team}}}}
+\newcommand{\figdir}{../../outputs/figures/}
+\newcommand{\maybefig}[2]{%
+  \IfFileExists{\figdir #1}%
+    {\includegraphics[width=#2]{\figdir #1}}%
+    {\fbox{\parbox[c][0.75#2][c]{#2}{\centering\small\sffamily\color{codegray}%
+      Figure \code{#1}\\ générée par \code{python run_demo.py}}}}%
+}
+\renewcommand{\arraystretch}{1.22}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+% ---------------------------------------------------------------------
+%  Encadres
+% ---------------------------------------------------------------------
+\newtcolorbox{keybox}[1][Point clé]{
+  enhanced, breakable, colback=emsilight, colframe=emsinavy,
+  fonttitle=\sffamily\bfseries, title=#1, arc=2pt, boxrule=0.6pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt}
+\newtcolorbox{safetybox}[1][Règle de sécurité]{
+  enhanced, breakable, colback=redlight, colframe=redteam,
+  fonttitle=\sffamily\bfseries, title=#1, arc=2pt, boxrule=0.6pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt}
+\newtcolorbox{resultbox}[1][Résultat]{
+  enhanced, breakable, colback=greenlight, colframe=greenok,
+  fonttitle=\sffamily\bfseries, title=#1, arc=2pt, boxrule=0.6pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt}
+\newtcolorbox{lessonbox}[1][Leçon retenue]{
+  enhanced, breakable, colback=amberlight, colframe=amber,
+  fonttitle=\sffamily\bfseries, title=#1, arc=2pt, boxrule=0.6pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt}
+
+% ---------------------------------------------------------------------
+%  Code source
+% ---------------------------------------------------------------------
+\lstdefinestyle{pystyle}{
+  language=Python,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blueteam}\bfseries,
+  commentstyle=\color{codegray}\itshape,
+  stringstyle=\color{redteam},
+  numberstyle=\tiny\color{codegray},
+  numbers=left, numbersep=8pt,
+  frame=single, rulecolor=\color{emsilight},
+  breaklines=true, breakatwhitespace=true,
+  showstringspaces=false, tabsize=4,
+  xleftmargin=14pt, framexleftmargin=14pt,
+  aboveskip=8pt, belowskip=6pt,
+  captionpos=b,
+}
+\lstdefinestyle{shstyle}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  frame=single, rulecolor=\color{emsilight},
+  breaklines=true, showstringspaces=false,
+  xleftmargin=6pt, framexleftmargin=6pt,
+}
+\lstset{style=pystyle}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Liste des listings}
+
+% ---------------------------------------------------------------------
+%  pgfplots : virgule decimale francaise
+% ---------------------------------------------------------------------
+\pgfplotsset{
+  every axis/.append style={font=\small\sffamily},
+  /pgf/number format/.cd, use comma, 1000 sep={\,},
+}
+
+% =====================================================================
+\begin{document}
+% =====================================================================
+
+% ---------------------------------------------------------------------
+%  PAGE DE GARDE
+% ---------------------------------------------------------------------
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[emsinavy] (current page.north west) rectangle ([yshift=-5.2cm]current page.north east);
+  \fill[emsisteel] ([yshift=-5.2cm]current page.north west) rectangle ([yshift=-5.45cm]current page.north east);
+  \fill[redteam]  ([yshift=-5.45cm]current page.north west) rectangle ([yshift=-5.6cm,xshift=-10.5cm]current page.north east);
+  \fill[blueteam] ([yshift=-5.45cm,xshift=10.5cm]current page.north west) rectangle ([yshift=-5.6cm]current page.north east);
+  \node[anchor=north west,text=white,font=\sffamily\large,align=left]
+    at ([xshift=2.3cm,yshift=-1.4cm]current page.north west)
+    {\textbf{EMSI} — École Marocaine des Sciences de l'Ingénieur\\[3pt]
+     \normalsize Cycle Ingénieur · 5\textsuperscript{e} année CIR};
+  \node[anchor=north east,text=white,font=\sffamily\small,align=right]
+    at ([xshift=-2.1cm,yshift=-1.5cm]current page.north east)
+    {Projet de fin de module\\IA pour la cybersécurité\\Année universitaire \anneeuniv};
+  \IfFileExists{logo_emsi.png}{%
+    \node[anchor=south east] at ([xshift=-2.1cm,yshift=-4.9cm]current page.north east)
+      {\includegraphics[height=1.4cm]{logo_emsi.png}};}{}
+  \fill[emsinavy] (current page.south west) rectangle ([yshift=1.3cm]current page.south east);
+  \node[text=white,font=\sffamily\small] at ([yshift=0.65cm]current page.south)
+    {Laboratoire isolé et autorisé · Données synthétiques · Réponses simulées};
+\end{tikzpicture}
+
+\vspace*{5.3cm}
+\begin{center}
+  {\sffamily\large\color{emsisteel}\scshape Rapport technique}\\[14pt]
+  {\sffamily\fontsize{30}{36}\selectfont\bfseries\color{emsinavy} AI-Powered\\[4pt]
+   \textcolor{redteam}{Red Team} \& \textcolor{blueteam}{Blue Team}}\\[18pt]
+  {\color{emsisteel}\rule{0.55\textwidth}{0.8pt}}\\[12pt]
+  \begin{minipage}{0.82\textwidth}\centering\large\itshape
+    Conception d'une plateforme intelligente de simulation offensive,
+    de détection, de réponse aux incidents et de sécurisation des modèles d'IA
+  \end{minipage}\\[14pt]
+  {\color{emsisteel}\rule{0.55\textwidth}{0.8pt}}
+\end{center}
+
+\vspace{1.4cm}
+\begin{center}
+\begin{tabular}{@{}p{0.43\textwidth}p{0.43\textwidth}@{}}
+  \begin{tcolorbox}[colback=redlight,colframe=redteam,arc=2pt,boxrule=0.6pt,
+      title=\sffamily\bfseries Binôme Red Team,fonttitle=\sffamily\bfseries]
+    \sffamily Mohammed \textsc{Ayyadi}\\ Soufian \textsc{Lahfia}
+  \end{tcolorbox}
+  &
+  \begin{tcolorbox}[colback=bluelight,colframe=blueteam,arc=2pt,boxrule=0.6pt,
+      title=\sffamily\bfseries Blue Team,fonttitle=\sffamily\bfseries]
+    \sffamily Haytam \textsc{Lzaar}\\ \phantom{x}
+  \end{tcolorbox}
+\end{tabular}
+\end{center}
+
+\vfill
+\begin{center}
+  \sffamily
+  {\color{emsisteel}Encadré par :} \textbf{\encadrant}\\[6pt]
+  {\small\color{codegray}Livrables : code source, environnement de démonstration,
+  rapport, démonstration, soutenance}
+\end{center}
+\vspace{1.2cm}
+\end{titlepage}
+
+% ---------------------------------------------------------------------
+%  PAGES LIMINAIRES
+% ---------------------------------------------------------------------
+\pagenumbering{roman}
+\setcounter{page}{2}
+
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\thispagestyle{plain}
+
+Nous tenons à remercier \encadrant{} pour l'encadrement de ce projet, la clarté
+du cahier des charges et l'exigence méthodologique qu'il impose : un périmètre
+strictement autorisé, des résultats mesurés et reproductibles, et une
+justification systématique des choix techniques.
+
+Nous remercions également l'équipe pédagogique du cycle ingénieur de l'EMSI, ainsi
+que les communautés open source à l'origine des bibliothèques sur lesquelles
+repose ce travail : scikit-learn, PyTorch, TensorFlow et l'Adversarial Robustness
+Toolbox.
+
+% ---------------------------------------------------------------------
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\thispagestyle{plain}
+
+Les systèmes de détection d'intrusion fondés sur des règles et des signatures
+peinent à suivre l'évolution des menaces, tandis que les modèles d'apprentissage
+automatique qui les complètent sont eux-mêmes vulnérables aux manipulations de
+données. Ce projet construit, dans un laboratoire isolé et autorisé, une chaîne
+complète \enquote{tester $\rightarrow$ détecter $\rightarrow$ répondre
+$\rightarrow$ résister} où l'intelligence artificielle est utilisée des deux côtés.
+
+Le binôme \red{} simule quatre scénarios offensifs autorisés (reconnaissance,
+connexions SSH échouées, rafale de trafic anormal, tests HTTP) qui produisent un
+jeu de données de flux réseau construit par l'équipe ($11\,165$ flux). Un assistant
+IA classe les observations et priorise les scénarios ; il atteint un F1 macro de
+$0{,}996$ contre $0{,}883$ pour une règle manuelle. La \blue{} prépare les données
+(dédoublonnage, imputation, contrôle des fuites, déséquilibre $4{,}5\!:\!1$), puis
+compare une régression logistique, une forêt aléatoire, un Isolation Forest, un
+K-Means et un perceptron multicouche PyTorch : la forêt aléatoire obtient un F1 de
+$0{,}998$ et un taux de faux négatifs de $0{,}5\,\%$. Les alertes alimentent un SOAR
+simulé (deux playbooks, priorisation, journal d'audit horodaté, validation humaine
+obligatoire). Enfin, une attaque adversariale PGD contrainte (ART) fait chuter le
+rappel des attaques de $0{,}995$ à $0{,}723$ ; un entraînement adversarial en
+récupère une partie ($0{,}753$) sans dégrader la détection sur données propres.
+Deux mini-expériences complètent le tout : un agent de tri par Q-learning qui
+surpasse toutes les politiques de référence, et un modèle TensorFlow/Keras.
+
+\medskip
+\noindent\textbf{Mots-clés :} détection d'intrusion, apprentissage automatique,
+Red Team, Blue Team, SOAR, robustesse adversariale, PGD, apprentissage par
+renforcement, PyTorch, TensorFlow.
+
+% ---------------------------------------------------------------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\thispagestyle{plain}
+
+\begin{otherlanguage}{english}
+Rule- and signature-based intrusion detection struggles to keep pace with evolving
+threats, while the machine-learning models that complement it are themselves
+vulnerable to data manipulation. This project builds, inside an isolated and
+authorized lab, a complete \emph{test $\rightarrow$ detect $\rightarrow$ respond
+$\rightarrow$ resist} chain in which AI is used on both sides.
+
+The Red Team simulates four authorized offensive scenarios that produce a
+team-built dataset of 11,165 network flows. An AI assistant classifies
+observations and ranks scenarios, reaching a macro-F1 of 0.996 versus 0.883 for a
+hand-written rule. The Blue Team prepares the data (deduplication, imputation,
+leakage control, 4.5:1 class imbalance) and compares logistic regression, random
+forest, Isolation Forest, K-Means and a PyTorch multilayer perceptron; the random
+forest reaches an F1 of 0.998 with a 0.5\,\% false-negative rate. Alerts feed a
+simulated SOAR layer (two playbooks, prioritization, timestamped audit log,
+mandatory human validation). Finally, a constrained PGD attack (ART) lowers attack
+recall from 0.995 to 0.723; adversarial training recovers part of it (0.753)
+without degrading clean detection. A Q-learning triage agent and a TensorFlow/Keras
+model complete the study.
+
+\medskip
+\noindent\textbf{Keywords:} intrusion detection, machine learning, red team, blue
+team, SOAR, adversarial robustness, PGD, reinforcement learning.
+\end{otherlanguage}
+
+% ---------------------------------------------------------------------
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ---------------------------------------------------------------------
+\chapter*{Liste des acronymes}
+\addcontentsline{toc}{chapter}{Liste des acronymes}
+\thispagestyle{plain}
+
+\begin{center}
+\begin{tabularx}{0.9\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Acronyme} & \textbf{Signification} \\
+\midrule
+ART   & Adversarial Robustness Toolbox (bibliothèque d'IBM / LF AI) \\
+DoS   & Denial of Service — déni de service \\
+F1    & Moyenne harmonique de la précision et du rappel \\
+FGSM  & Fast Gradient Sign Method \\
+FNR   & False Negative Rate — taux de faux négatifs \\
+FPR   & False Positive Rate — taux de faux positifs \\
+IA    & Intelligence artificielle \\
+IDS   & Intrusion Detection System — système de détection d'intrusion \\
+LR    & Logistic Regression — régression logistique \\
+MLP   & Multilayer Perceptron — perceptron multicouche \\
+PGD   & Projected Gradient Descent — descente de gradient projetée \\
+RF    & Random Forest — forêt aléatoire \\
+RL    & Reinforcement Learning — apprentissage par renforcement \\
+SOAR  & Security Orchestration, Automation and Response \\
+SSH   & Secure Shell \\
+SYN   & Paquet TCP d'ouverture de connexion \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\cleardoublepage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =====================================================================
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{Introduction générale}
+
+La cybersécurité opérationnelle repose encore largement sur des règles et des
+signatures : elles sont précises sur les menaces connues, mais aveugles aux
+variantes et coûteuses à maintenir. L'apprentissage automatique promet de
+généraliser au-delà des signatures, d'analyser des volumes de trafic que nul
+analyste ne peut lire, de détecter des comportements anormaux et de prioriser les
+alertes. Cette promesse a toutefois un revers bien documenté : un modèle appris
+hérite des défauts de ses données, et un adversaire qui connaît l'espace des
+caractéristiques peut le tromper par des perturbations minimes~\cite{goodfellow2015,madry2018}.
+
+Le présent projet répond à la problématique posée par le cahier des charges :
+
+\begin{keybox}[Problématique]
+Comment concevoir, dans un laboratoire autorisé, une chaîne intégrée où l'IA assiste
+les tests de sécurité offensifs, détecte les menaces, recommande des réponses et
+reste robuste face à des manipulations de données ?
+\end{keybox}
+
+Pour y répondre, nous avons construit une plateforme reproductible qui enchaîne
+cinq modules : une \red{} assistée par IA (module A), la collecte et la
+préparation des données (B), la détection intelligente (C), l'orchestration et la
+réponse simulée de type SOAR (D) et l'évaluation de la robustesse adversariale (E).
+Deux mini-expériences, l'une d'apprentissage par renforcement, l'autre avec un
+second framework d'apprentissage profond, complètent le socle.
+
+Trois principes ont guidé le travail. Le \emph{premier est la sécurité} : aucun
+essai ne sort du laboratoire, toutes les données sont synthétiques et toute
+réponse automatique reste simulée. Le \emph{deuxième est la mesure} : chaque
+affirmation s'appuie sur un résultat chiffré, reproductible à partir d'un unique
+fichier de configuration et d'une graine aléatoire fixe. Le \emph{troisième est
+l'honnêteté} : nous rapportons aussi les pistes abandonnées, les erreurs et les
+résultats modestes, en particulier la récupération partielle obtenue par la
+défense adversariale.
+
+Le rapport suit la chaîne fonctionnelle. Le chapitre~\ref{ch:contexte} pose le
+contexte et les objectifs ; le chapitre~\ref{ch:securite} fixe le périmètre et les
+règles. Le chapitre~\ref{ch:archi} présente l'architecture, l'organisation de
+l'équipe et les choix techniques. Les chapitres~\ref{ch:redteam} à \ref{ch:adv}
+détaillent les modules A à E ; le chapitre~\ref{ch:mini} couvre les mini-expériences
+et le chapitre~\ref{ch:demo} la démonstration de bout en bout. Le
+chapitre~\ref{ch:limites} discute les limites et les enjeux éthiques avant la
+conclusion.
+
+% =====================================================================
+\chapter{Contexte, problématique et objectifs}\label{ch:contexte}
+% =====================================================================
+
+\section{Les limites de la détection par règles}
+
+Un système de détection d'intrusion (IDS) à signatures compare le trafic à une
+base de motifs connus. Cette approche offre une excellente précision sur les
+menaces répertoriées et des alertes faciles à expliquer. Elle souffre en revanche
+de trois faiblesses structurelles : elle ne détecte pas les variantes d'une attaque
+connue, elle exige une maintenance continue de la base de règles, et elle produit
+des alertes non hiérarchisées qui saturent les analystes.
+
+\section{Ce que l'IA apporte, et ce qu'elle expose}
+
+L'apprentissage automatique apporte trois capacités complémentaires :
+\begin{itemize}
+  \item \textbf{la classification supervisée}, qui apprend la frontière entre trafic
+        bénin et malveillant à partir d'exemples étiquetés ;
+  \item \textbf{la détection d'anomalies non supervisée}, qui signale l'inhabituel
+        sans étiquettes, au prix d'un taux de faux positifs plus élevé ;
+  \item \textbf{la prise de décision séquentielle} (apprentissage par renforcement),
+        qui peut apprendre une politique de tri des alertes.
+\end{itemize}
+
+Ces capacités ouvrent toutefois de nouvelles surfaces d'attaque. Sommer et
+Paxson~\cite{sommer2010} ont montré que la détection d'anomalies en réseau se heurte
+au coût élevé des erreurs et à l'hétérogénéité du trafic. Arp \emph{et
+al.}~\cite{arp2022} recensent les écueils méthodologiques récurrents de l'apprentissage
+en sécurité : fuites de données, biais d'échantillonnage, métriques inadaptées. Enfin,
+les exemples adversariaux~\cite{goodfellow2015,madry2018} permettent de tromper un
+modèle par des perturbations minimes, y compris dans l'espace contraint des données
+réseau~\cite{apruzzese2022,pierazzi2020}.
+
+\section{Objectifs pédagogiques et techniques}
+
+Conformément au cahier des charges, chaque membre de l'équipe doit être capable de :
+\begin{enumerate}
+  \item distinguer les apprentissages supervisé, non supervisé et par renforcement,
+        et identifier leurs usages en cybersécurité ;
+  \item préparer des données de sécurité et développer des modèles de classification
+        et de détection d'anomalies ;
+  \item mettre en œuvre un réseau de neurones avec PyTorch ou TensorFlow et en
+        comprendre les limites ;
+  \item concevoir un flux de réponse aux incidents inspiré des SOAR ;
+  \item évaluer la vulnérabilité d'un modèle aux exemples adversariaux et tester une
+        défense ;
+  \item articuler les approches Red Team et Blue Team dans un environnement isolé,
+        avec traçabilité et validation humaine.
+\end{enumerate}
+
+\begin{keybox}[Critère de réussite]
+Un scénario rejouable de bout en bout, soutenu par des preuves expérimentales
+mesurables. Dans notre implémentation, une seule commande (\code{python run_demo.py})
+rejoue l'intégralité de la chaîne en une à deux minutes sur un processeur standard.
+\end{keybox}
+
+% =====================================================================
+\chapter{Périmètre, règles et sécurité}\label{ch:securite}
+% =====================================================================
+
+\section{Périmètre autorisé}
+
+\begin{safetybox}[Règle impérative]
+Tous les essais offensifs sont strictement limités à des machines virtuelles,
+conteneurs, applications volontairement vulnérables ou données synthétiques
+explicitement autorisés. Aucune attaque sur Internet, l'infrastructure de l'EMSI, un
+réseau tiers ou un compte réel n'est autorisée.
+\end{safetybox}
+
+Nous avons fait le choix le plus restrictif qui reste compatible avec les
+objectifs : \textbf{aucun trafic réel n'est émis}. Les scénarios offensifs sont
+\emph{simulés} sous forme de flux réseau tirés de profils statistiques
+(chapitre~\ref{ch:redteam}). Le projet ne contient ni scanner, ni outil de force
+brute, ni charge utile : il ne peut donc ni atteindre une cible, ni se propager.
+
+\section{Traduction des règles dans le code}
+
+Les règles du cahier des charges ne sont pas seulement déclarées ; elles sont
+appliquées par le code et vérifiées par la suite de tests
+(tableau~\ref{tab:regles}).
+
+\begin{table}[H]
+\centering
+\caption{Mise en œuvre des règles de sécurité du cahier des charges}
+\label{tab:regles}
+\begin{tabularx}{\textwidth}{@{}p{4.6cm} Y@{}}
+\toprule
+\textbf{Règle} & \textbf{Mise en œuvre et vérification} \\
+\midrule
+Documenter le périmètre avant tout essai &
+  Une fiche par scénario (\code{scenarios/*.md}, format annexe B) : hypothèse,
+  contexte, événements attendus, preuves, limites. \\
+Réponses automatiques simulées par défaut &
+  \code{simulate_only: true} dans \code{config.yaml} ; le module D lève une
+  \code{AssertionError} si ce drapeau est faux. Un test unitaire vérifie ce refus. \\
+Validation humaine pour toute action &
+  Chaque alerte porte un champ \code{human_decision} initialisé à \code{pending} ;
+  aucune action n'est appliquée. \\
+Actions explicitement simulées &
+  Toute action commence par le préfixe \code{SIMULATED:} ; un test vérifie la
+  totalité des actions produites. \\
+Aucun secret ni donnée personnelle &
+  Données entièrement synthétiques ; \code{.gitignore} exclut \code{.env},
+  \code{secrets*}, \code{credentials*}, clés et certificats. \\
+Pas d'exfiltration, de persistance ni de propagation &
+  Aucun code réseau offensif dans le dépôt ; les scénarios sont des générateurs
+  statistiques. \\
+Limiter les essais de charge &
+  Le scénario DoS est une \enquote{trace préenregistrée} simulée : aucune charge
+  n'est générée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Agent offensif : ce qui est explicitement exclu}
+
+Le cahier des charges interdit de développer un agent qui exploite de manière
+autonome des cibles externes ou qui génère des charges destructrices. L'assistant IA
+du module A se limite donc à \emph{classer} des observations déjà collectées et à
+\emph{classer par priorité} des scénarios préapprouvés. Il ne choisit aucune cible,
+ne génère aucune charge et n'exécute aucune action.
+
+% =====================================================================
+\chapter{Architecture et organisation}\label{ch:archi}
+% =====================================================================
+
+\section{Les deux chaînes fonctionnelles}
+
+Le projet est structuré par deux chaînes complémentaires
+(figure~\ref{fig:archi}). La \emph{chaîne principale} va de l'événement offensif
+simulé jusqu'au tableau de bord et au journal d'audit. La \emph{chaîne de
+robustesse} prend le modèle de détection initial, l'attaque, mesure la dégradation,
+applique une défense et réévalue.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.55cm,
+  box/.style={draw=#1, fill=#1!12, rounded corners=3pt, text width=2.55cm,
+              minimum height=1.25cm, align=center, font=\footnotesize\sffamily, line width=0.7pt},
+  box/.default=emsisteel,
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.8pt, color=emsinavy},
+  lbl/.style={font=\scriptsize\sffamily\bfseries, color=emsinavy},
+]
+  % ---- Chaine principale, rangee 1
+  \node[box=redteam]  (a) {\textbf{Scénarios Red}\\simulés (A)};
+  \node[box=redteam,  right=of a] (t) {\textbf{Traces labo}\\\code{lab_flows.csv}};
+  \node[box=blueteam, right=of t] (b) {\textbf{Préparation}\\qualité, fuites (B)};
+  \node[box=blueteam, right=of b] (c) {\textbf{Détection IA}\\LR, RF, MLP\ldots{} (C)};
+  % ---- rangee 2 (droite vers gauche)
+  \node[box=blueteam, below=of c] (p) {\textbf{Priorisation}\\des alertes (D2)};
+  \node[box=blueteam, left=of p]  (s) {\textbf{Playbook SOAR}\\simulé (D)};
+  \node[box=greenok,  left=of s]  (d) {\textbf{Tableau de bord}\\journal d'audit};
+  \node[box=redteam,  left=of d]  (ai){\textbf{Assistant IA}\\priorité scénarios};
+
+  \draw[arr] (a) -- (t);
+  \draw[arr] (t) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (p);
+  \draw[arr] (p) -- (s);
+  \draw[arr] (s) -- (d);
+  \draw[arr, dashed] (t.south) -- ++(0,-0.3) -| (ai.north);
+
+  \begin{scope}[on background layer]
+    \node[draw=emsisteel, dashed, rounded corners=5pt, fit=(a)(c)(p)(ai),
+          inner sep=7pt, label={[lbl,anchor=south west]north west:Chaîne principale}] (main) {};
+  \end{scope}
+
+  % ---- Chaine de robustesse
+  \node[box=amber, text width=2.35cm, below=1.35cm of ai] (r1) {\textbf{Modèle initial}\\MLP PyTorch};
+  \node[box=redteam, text width=2.35cm, right=0.42cm of r1] (r2) {\textbf{Échantillons}\\adversariaux (E2)};
+  \node[box=redteam, text width=2.35cm, right=0.42cm of r2] (r3) {\textbf{Mesure de}\\dégradation (E4)};
+  \node[box=blueteam,text width=2.35cm, right=0.42cm of r3] (r4) {\textbf{Défense}\\entr.\ adversarial (E5)};
+  \node[box=greenok, text width=2.35cm, right=0.42cm of r4] (r5) {\textbf{Nouvelle}\\évaluation (E6)};
+  \draw[arr] (r1) -- (r2);
+  \draw[arr] (r2) -- (r3);
+  \draw[arr] (r3) -- (r4);
+  \draw[arr] (r4) -- (r5);
+  \begin{scope}[on background layer]
+    \node[draw=amber, dashed, rounded corners=5pt, fit=(r1)(r5),
+          inner sep=7pt, label={[lbl,anchor=south west,color=amber]north west:Chaîne de robustesse}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Architecture fonctionnelle : chaîne principale et chaîne de robustesse
+(rouge : Red Team, bleu : Blue Team, vert : résultats partagés)}
+\label{fig:archi}
+\end{figure}
+
+\section{Architecture logicielle}
+
+L'implémentation est un paquet Python, \code{redblue}, dont chaque module
+correspond à un module du cahier des charges. Un fichier \code{config.yaml} unique
+centralise tous les hyperparamètres et la graine aléatoire ; toute exécution est
+donc reproductible à partir d'un seul fichier.
+
+\begin{table}[H]
+\centering
+\caption{Correspondance entre exigences du cahier des charges et code source}
+\label{tab:mapping}
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Exigence} & \textbf{Fichier} & \textbf{Preuve produite} \\
+\midrule
+A1, A3      & \code{scenarios/*.md}               & Fiches scénario (annexe B) \\
+Traces labo & \code{datagen.py}                   & \code{data/raw/lab_flows.csv} \\
+A2, A4      & \code{module_a_redteam.py}          & \code{module_a_results.json} \\
+B1--B5      & \code{module_b_data.py}             & \code{module_b_feature_dictionary.md} \\
+C           & \code{module_c_detection.py}        & \code{module_c_results.json}, \code{cm_*.png} \\
+D1--D5      & \code{module_d_soar.py}             & \code{soar_audit_log.jsonl} \\
+E1--E6      & \code{module_e_adversarial.py}      & \code{module_e_results.json} \\
+§\,7.6      & \code{rl_experiment.py}             & \code{rl_results.json} \\
+§\,7.7      & \code{second_framework_tf.py}       & \code{second_framework_tf_results.json} \\
+§\,9        & \code{run_demo.py}, \code{pipeline.py} & \code{evidence_matrix.md} \\
+Tableau de bord & \code{dashboard/app.py}         & Application Streamlit (5 onglets) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Choix techniques}
+
+\begin{table}[H]
+\centering
+\caption{Pile technique retenue et justification}
+\label{tab:stack}
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Fonction} & \textbf{Outil (version)} & \textbf{Justification} \\
+\midrule
+Langage            & Python 3.13              & Écosystème de référence en ML et sécurité. \\
+Données            & pandas 3.1, NumPy 2.5    & Manipulation tabulaire et vectorisée. \\
+ML classique       & scikit-learn 1.9         & Implémentations éprouvées~\cite{pedregosa2011}, pipelines sans fuite. \\
+Réseau principal   & PyTorch 2.15 (CPU)       & Contrôle fin de la boucle d'entraînement~\cite{paszke2019} ; compatible ART. \\
+Second framework   & TensorFlow 2.22 / Keras  & Couverture du second environnement (§\,7.7)~\cite{abadi2016}. \\
+Robustesse         & ART 1.20                 & Attaques standardisées et reproductibles~\cite{nicolae2018} (E6). \\
+Visualisation      & Matplotlib, Seaborn, Streamlit & Figures du rapport et tableau de bord. \\
+Tests              & pytest                   & 12 tests, dont les invariants de sécurité. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Organisation de l'équipe}
+
+Le cahier des charges prévoit des équipes de quatre (deux binômes). Notre équipe
+compte \textbf{trois membres} : un binôme \red{} et une \blue{} assurée par un seul
+membre. La charge Blue (modules B, C, D, E5--E6 et RL) est donc concentrée sur une
+personne, tandis que le binôme Red prend une part plus importante des tâches
+communes d'intégration. Le détail figure dans la fiche de contributions
+(annexe~\ref{ann:contrib}).
+
+\begin{table}[H]
+\centering
+\caption{Répartition des rôles}
+\label{tab:roles}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.1cm} Y Y@{}}
+\toprule
+ & \textcolor{redteam}{\textbf{Binôme Red Team}} & \textcolor{blueteam}{\textbf{Blue Team}} \\
+\midrule
+Membres     & Mohammed Ayyadi, Soufian Lahfia & Haytam Lzaar \\
+Mission     & Attaquer dans le cadre autorisé et éprouver le système &
+              Détecter, prioriser et répondre aux incidents \\
+Modules     & A ; E1--E4 ; générateur de traces ; mini-exemple TensorFlow &
+              B, C, D ; E5--E6 ; mini-expérience RL \\
+Rôle de l'IA& Assistant de classement et de priorisation ; perturbations valides &
+              Détection (supervisée, non supervisée, MLP) ; priorisation ; RL \\
+Livrables   & Fiches scénario, traces, rapport de robustesse côté attaque &
+              Pipeline, modèles comparés, playbooks, journal d'audit, défense \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Règles de coopération}
+
+\begin{itemize}
+  \item[\req{R1}] Le binôme Red livre à la Blue Team des scénarios documentés et des
+        traces (générateur \code{datagen.py} et fiches annexe B).
+  \item[\req{R2}] Les détecteurs sont évalués sur un jeu de test tenu à l'écart,
+        jamais utilisé pour l'entraînement ni pour l'ajustement des transformations.
+  \item[\req{R3}] Une boucle d'amélioration complète est documentée : Red attaque,
+        Blue mesure et corrige, Red réattaque le modèle défendu (chapitre~\ref{ch:adv}).
+  \item[\req{R4}] Chaque membre est capable d'expliquer le travail de l'autre binôme.
+  \item[\req{R5}] La répartition du travail est tracée dans la fiche de contributions.
+\end{itemize}
+
+\subsection{Planification sur huit semaines}
+
+\begin{table}[H]
+\centering
+\caption{Planning de réalisation}
+\label{tab:planning}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}c Y Y Y@{}}
+\toprule
+\textbf{Sem.} & \textbf{Red Team} & \textbf{Blue Team} & \textbf{Preuve} \\
+\midrule
+1 & \multicolumn{2}{c}{Cadrage commun : architecture, périmètre, rôles} & Fiche projet, schéma \\
+2 & Générateur de traces, scénarios & Dictionnaire des variables, nettoyage & Traces, dictionnaire \\
+3 & Assistant IA (A2, A4) & Préparation finale, LR et RF & Métriques \\
+4 & Fiches complètes, IA vs règle & K-Means, Isolation Forest, MLP & Comparaison des modèles \\
+5 & Menace et perturbations (E1--E3), TensorFlow & RL et playbooks SOAR & Workflow simulé \\
+6 & Mesure de dégradation (E4) & Défense et réévaluation (E5, E6) & Rapport de robustesse \\
+7 & \multicolumn{2}{c}{Intégration, tableau de bord, répétition de la démo} & Prototype, journal d'audit \\
+8 & \multicolumn{2}{c}{Tests finaux, rapport, soutenance} & Dépôt final, démonstration \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\chapter{Red Team assistée par IA (module A)}\label{ch:redteam}
+% =====================================================================
+
+\section{Scénarios offensifs autorisés (A1, A3)}
+
+L'exigence A1 demande deux scénarios ; nous en documentons quatre afin de
+couvrir des signatures comportementales variées. Chacun fait l'objet d'une fiche au
+format de l'annexe B et d'un générateur dédié dans \code{datagen.py}
+(tableau~\ref{tab:scenarios}).
+
+\begin{table}[H]
+\centering
+\caption{Scénarios simulés et signature attendue}
+\label{tab:scenarios}
+\small
+\begin{tabularx}{\textwidth}{@{}l c Y@{}}
+\toprule
+\textbf{Scénario} & \textbf{Flux} & \textbf{Signature comportementale simulée} \\
+\midrule
+Reconnaissance autorisée & 700 &
+  Nombreux flux très courts, ratio SYN $\approx 0{,}85$, ports de destination
+  dispersés sur $[1;10\,000]$, \code{conn_count} élevé. \\
+Connexions SSH échouées & 600 &
+  Port 22, service \code{ssh}, \code{failed_logins} $\geq 2$ (souvent $\approx 10$),
+  connexions répétées vers le même hôte. \\
+Trafic anormal préenregistré & 400 &
+  Volume très élevé de paquets et d'octets source, ratio SYN $\approx 0{,}95$,
+  ports 80/443. \\
+Tests HTTP sur application locale & 300 &
+  Service \code{http}, charges utiles volumineuses (\code{src_bytes} élevé),
+  quelques échecs d'authentification. \\
+\midrule
+Trafic bénin (référence) & 9\,000 &
+  Flux HTTP/DNS courts, aucun échec d'authentification, ratio SYN $\approx 0{,}12$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Génération des traces de laboratoire}
+
+Chaque scénario est un tirage de lois de probabilité calibrées sur un comportement
+type : lois de Poisson pour les comptages, lois Gamma pour les volumes d'octets,
+lois normales tronquées pour les durées et ratios. Le schéma reprend celui des jeux
+publics de type UNSW-NB15~\cite{moustafa2015} : protocole, service, durée, octets et
+paquets dans chaque sens, port de destination, nombre de connexions dans la fenêtre,
+échecs d'authentification et ratio SYN.
+
+Deux mécanismes rendent les données réalistes plutôt que triviales :
+\begin{enumerate}
+  \item \textbf{Défauts de qualité injectés} : $1{,}5\,\%$ de doublons exacts et
+        $1\,\%$ de valeurs manquantes sur deux variables, que le module B doit traiter.
+  \item \textbf{Attaques furtives} : $18\,\%$ des flux d'attaque sont rapprochés du
+        centroïde bénin par une interpolation de poids $\alpha \sim \mathcal{U}(0{,}55;0{,}85)$ :
+        \begin{equation}
+          \mathbf{x}_{\text{furtif}} = (1-\alpha)\,\mathbf{x}_{\text{attaque}} + \alpha\,\boldsymbol{\mu}_{\text{bénin}}.
+        \end{equation}
+        Ces flux restent étiquetés comme attaques : ils créent un recouvrement réel
+        entre les classes.
+\end{enumerate}
+
+\begin{lessonbox}[Leçon retenue — un banc d'essai qu'on ne peut pas rater n'en est pas un]
+La première version du générateur produisait des classes parfaitement séparables :
+tous les modèles supervisés atteignaient un F1 de $1{,}000$. Ce résultat était
+irréaliste et ne laissait aucune marge à éroder pour le module E. L'ajout des
+attaques furtives ramène la régression logistique à un F1 de $0{,}981$, affaiblit
+nettement les détecteurs non supervisés, et rend l'étude de robustesse significative.
+\end{lessonbox}
+
+\section{Assistant IA de classement et de priorisation (A2)}
+
+\subsection{Conception}
+
+L'assistant est un classifieur multiclasse (forêt aléatoire de 300 arbres,
+pondération équilibrée par sous-échantillon) qui associe chaque observation à l'une
+des cinq classes : \code{benign}, \code{recon}, \code{bruteforce}, \code{dos},
+\code{web_attack}. Ses probabilités servent ensuite à prioriser les scénarios : pour
+chaque scénario $s$, on calcule la confiance moyenne de l'assistant sur les
+observations de ce scénario, pondérée par une gravité métier $g_s$ :
+\begin{equation}
+  \text{priorité}(s) = g_s \times \frac{1}{|O_s|}\sum_{o \in O_s} \hat{p}(s \mid o),
+  \qquad g = \{\text{recon}: 0{,}4;\ \text{web}: 0{,}7;\ \text{bruteforce}: 0{,}8;\ \text{dos}: 1{,}0\}.
+\end{equation}
+
+\subsection{Référence : une règle manuelle transparente (A4)}
+
+Pour juger de l'apport réel de l'IA, l'assistant est comparé à une règle écrite à
+la main par l'équipe, qui encode l'intuition d'un analyste (listing~\ref{lst:rule}).
+
+\begin{lstlisting}[caption={Règle de référence du module A (extrait de \code{module_a_redteam.py})},label={lst:rule}]
+def rule_based_classifier(row) -> str:
+    if row["failed_logins"] >= 2 and (row["service"] == "ssh" or row["dst_port"] == 22):
+        return "bruteforce"
+    if row["syn_ratio"] >= 0.8 and row["src_pkts"] >= 100:
+        return "dos"
+    if row["syn_ratio"] >= 0.8 and row["conn_count"] >= 20:
+        return "recon"
+    if row["service"] == "http" and row["src_bytes"] >= 4000:
+        return "web_attack"
+    return "benign"
+\end{lstlisting}
+
+\subsection{Résultats}
+
+\begin{table}[H]
+\centering
+\caption{Assistant IA contre règle manuelle (jeu de test, 25\,\% des observations)}
+\label{tab:moduleA}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Approche} & \textbf{Exactitude} & \textbf{F1 macro} \\
+\midrule
+Règle manuelle (référence) & 0,957 & 0,883 \\
+\textbf{Assistant IA (forêt aléatoire)} & \textbf{0,999} & \textbf{0,996} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Priorisation des scénarios par l'assistant}
+\label{tab:prio}
+\begin{tabular}{@{}clccc@{}}
+\toprule
+\textbf{Rang} & \textbf{Scénario} & \textbf{Gravité} & \textbf{Confiance moyenne} & \textbf{Score} \\
+\midrule
+1 & Trafic anormal (DoS)     & 1,0 & 1,00 & 0,996 \\
+2 & Connexions SSH échouées  & 0,8 & 0,99 & 0,795 \\
+3 & Tests HTTP (web)         & 0,7 & 0,91 & 0,638 \\
+4 & Reconnaissance           & 0,4 & 0,99 & 0,397 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{resultbox}[Analyse]
+L'assistant améliore le F1 macro de $0{,}113$ point. L'écart vient essentiellement
+des cas limites : la règle, construite sur des seuils fixes, manque les attaques
+furtives dont les variables ont été rapprochées du profil bénin, alors que la forêt
+aléatoire combine plusieurs variables faiblement informatives. Le scénario web
+obtient la confiance la plus faible ($0{,}91$) : c'est le plus proche du trafic HTTP
+légitime, ce qui en fait aussi la cible la plus intéressante pour le module E. La
+règle garde un avantage d'explicabilité, ce qui justifie de la conserver comme garde-fou.
+\end{resultbox}
+
+% =====================================================================
+\chapter{Collecte, préparation et qualité des données (module B)}\label{ch:data}
+% =====================================================================
+
+\section{Source et dictionnaire des variables (B1, B2)}
+
+Le jeu de données retenu est \textbf{construit par l'équipe} (option explicitement
+prévue par B1) à partir des générateurs du binôme Red. Ce choix garantit trois
+propriétés : l'isolement total du laboratoire, la reproductibilité à partir d'une
+graine, et un lien narratif direct entre les scénarios Red et les données Blue. Les
+jeux publics UNSW-NB15~\cite{moustafa2015} et CIC-IDS2017~\cite{sharafaldin2018}
+restent utilisables sans modification du code : il suffit de remplacer
+\code{data/raw/lab_flows.csv} par un fichier respectant le même schéma.
+
+\begin{table}[H]
+\centering
+\caption{Dictionnaire des variables}
+\label{tab:dico}
+\small
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Variable} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\code{proto}         & catégorielle & Protocole de transport (tcp, udp, icmp) \\
+\code{service}       & catégorielle & Service applicatif (http, ssh, dns, ftp, -) \\
+\code{duration}      & réelle       & Durée du flux en secondes \\
+\code{src_bytes}     & entière      & Octets émis par la source \\
+\code{dst_bytes}     & entière      & Octets émis par la destination \\
+\code{src_pkts}      & entière      & Paquets émis par la source \\
+\code{dst_pkts}      & entière      & Paquets émis par la destination \\
+\code{dst_port}      & entière      & Port de destination \\
+\code{conn_count}    & entière      & Connexions vers le même hôte dans la fenêtre \\
+\code{srv_count}     & entière      & Connexions vers le même service dans la fenêtre \\
+\code{failed_logins} & entière      & Échecs d'authentification observés \\
+\code{syn_ratio}     & réelle       & Proportion de paquets SYN, dans $[0;1]$ \\
+\midrule
+\code{flow_id}, \code{ts} & méta      & Identifiant et horodatage — \textbf{supprimés} avant modélisation \\
+\code{attack_cat}    & méta         & Catégorie d'attaque — \textbf{jamais} utilisée comme variable \\
+\code{label}         & cible        & 0 = bénin, 1 = attaque \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=20pt, width=0.82\textwidth, height=5.6cm,
+  ymin=0, ymax=10500, ylabel={Nombre de flux},
+  symbolic x coords={benign,recon,bruteforce,dos,web},
+  xtick=data,
+  xticklabels={Bénin,Reconnaissance,SSH échoués,Trafic anormal,Tests HTTP},
+  x tick label style={font=\footnotesize\sffamily},
+  nodes near coords, nodes near coords style={font=\scriptsize\sffamily},
+  enlarge x limits=0.14, axis lines*=left, ymajorgrids, grid style={dashed,gray!30},
+]
+\addplot[fill=blueteam!70,draw=blueteam] coordinates
+  {(benign,9129) (recon,713) (bruteforce,613) (dos,406) (web,304)};
+\end{axis}
+\end{tikzpicture}
+\caption{Répartition des classes dans le jeu brut (doublons inclus) : déséquilibre
+d'environ $4{,}5\!:\!1$ en faveur du trafic bénin}
+\label{fig:classes}
+\end{figure}
+
+\section{Qualité des données (B3)}
+
+\begin{table}[H]
+\centering
+\caption{Défauts détectés et traitements appliqués}
+\label{tab:qualite}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm} p{3.2cm} Y@{}}
+\toprule
+\textbf{Défaut} & \textbf{Ampleur} & \textbf{Traitement} \\
+\midrule
+Doublons exacts & 155 lignes sur 11\,165 &
+  Suppression sur l'ensemble des variables explicatives (première occurrence conservée). \\
+Valeurs manquantes & $\approx 1\,\%$ sur \code{dst_bytes} et \code{syn_ratio} &
+  Imputation par la médiane (robuste aux valeurs extrêmes des volumes). \\
+Variables catégorielles & \code{proto}, \code{service} &
+  Encodage one-hot, catégories inconnues ignorées en inférence. \\
+Échelles hétérogènes & octets ($10^4$) contre ratios ($[0;1]$) &
+  Standardisation (centrage-réduction) des 10 variables numériques. \\
+Déséquilibre des classes & $4{,}5\!:\!1$ &
+  Poids de classe équilibrés : $w_c = \dfrac{n}{2\,n_c}$, soit $w_0 \approx 0{,}61$ et $w_1 \approx 2{,}75$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Après encodage, l'espace des caractéristiques compte \textbf{18 dimensions} :
+10 variables numériques standardisées et 8 indicatrices one-hot (3 protocoles,
+5 services).
+
+\section{Séparation des jeux et prévention des fuites (B4, B5)}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small\sffamily]
+  \draw[fill=blueteam!55, draw=white] (0,0) rectangle (7.2,0.9) node[midway,text=white] {\textbf{Entraînement} · 60\,\% · 6\,606};
+  \draw[fill=blueteam!30, draw=white] (7.2,0) rectangle (9.6,0.9) node[midway] {\textbf{Valid.} · 20\,\%};
+  \draw[fill=amber!45,    draw=white] (9.6,0) rectangle (12,0.9) node[midway] {\textbf{Test} · 20\,\%};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}] (0,-0.12) -- (7.2,-0.12)
+    node[midway,below=6pt,font=\footnotesize] {ajustement des transformations ici \emph{uniquement}};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}] (9.6,-0.12) -- (12,-0.12)
+    node[midway,below=6pt,font=\footnotesize] {tenu à l'écart};
+\end{tikzpicture}
+\caption{Découpage stratifié des 11\,010 flux nettoyés (graine 42)}
+\label{fig:split}
+\end{figure}
+
+Le découpage est stratifié sur l'étiquette afin de préserver le déséquilibre dans
+chaque partition. Le jeu de test est isolé \emph{avant} toute autre opération, puis
+la validation est prélevée sur la partie restante. Le \code{ColumnTransformer}
+(standardisation et one-hot) est ajusté sur l'entraînement seul puis appliqué aux
+deux autres jeux, conformément à B4.
+
+\begin{keybox}[Contrôles anti-fuite (B5)]
+\begin{itemize}[leftmargin=*]
+  \item Les identifiants \code{flow_id} et \code{ts} sont supprimés : un modèle
+        pourrait sinon mémoriser l'ordre de génération.
+  \item \code{attack_cat}, dérivée de l'étiquette, n'est jamais une variable ;
+        une assertion le vérifie à chaque exécution.
+  \item Le dédoublonnage précède le découpage : l'intersection entre
+        entraînement et test, mesurée à chaque exécution, est de \textbf{0 ligne}.
+\end{itemize}
+\end{keybox}
+
+L'imputation médiane est calculée sur le jeu complet avant découpage. Ce choix,
+documenté dans le code, introduit une fuite théorique ; elle est négligeable ici
+($\approx 1\,\%$ de valeurs concernées, statistique d'ordre robuste), mais une version
+stricte placerait l'imputeur dans le \code{ColumnTransformer}. Nous le signalons
+comme amélioration (chapitre~\ref{ch:limites}).
+
+% =====================================================================
+\chapter{Détection intelligente (module C)}\label{ch:detect}
+% =====================================================================
+
+\section{Métriques et coût des erreurs (C1, C2)}
+
+Pour un IDS, les deux erreurs n'ont pas le même coût :
+\begin{itemize}
+  \item un \textbf{faux négatif} (attaque manquée) laisse un attaquant opérer sans
+        être vu ; c'est l'erreur la plus coûteuse ;
+  \item un \textbf{faux positif} consomme du temps d'analyste et, en volume, provoque
+        une \enquote{fatigue d'alerte} qui finit par masquer les vraies attaques.
+\end{itemize}
+
+Avec un déséquilibre de $4{,}5\!:\!1$, un modèle qui prédirait toujours
+\enquote{bénin} afficherait une exactitude d'environ $82\,\%$ tout en ne détectant
+aucune attaque. L'exactitude n'est donc \emph{jamais} utilisée seule (C2). En notant
+$TP, FP, TN, FN$ les cellules de la matrice de confusion pour la classe attaque :
+\begin{align}
+  \text{Précision} &= \frac{TP}{TP+FP}, &
+  \text{Rappel} &= \frac{TP}{TP+FN}, &
+  F_1 &= \frac{2\,\text{Précision}\cdot\text{Rappel}}{\text{Précision}+\text{Rappel}},\\[4pt]
+  \text{FNR} &= \frac{FN}{FN+TP} = 1-\text{Rappel}, &
+  \text{FPR} &= \frac{FP}{FP+TN}. \notag
+\end{align}
+
+\section{Modèles comparés}
+
+\subsection{Apprentissage supervisé}
+\begin{itemize}
+  \item \textbf{Régression logistique} (référence) : modèle linéaire, pondération de
+        classe, 1\,000 itérations maximum.
+  \item \textbf{Forêt aléatoire}~\cite{breiman2001} : 300 arbres, pondération
+        \code{balanced_subsample}, qui rééquilibre chaque échantillon bootstrap.
+\end{itemize}
+
+\subsection{Apprentissage non supervisé}
+\begin{itemize}
+  \item \textbf{Isolation Forest}~\cite{liu2008} : isole les points rares par
+        partitionnement aléatoire ; contamination automatique.
+  \item \textbf{K-Means} à 5 groupes : chaque groupe est étiqueté par le taux
+        d'attaque observé \emph{sur l'entraînement} (seuil 0,5), puis appliqué au test.
+\end{itemize}
+
+\subsection{Réseau de neurones (PyTorch)}
+
+Le MLP principal est implémenté en PyTorch :
+\[
+  18 \xrightarrow{\text{Linéaire + ReLU + Dropout}(0{,}2)} 64
+     \xrightarrow{\text{Linéaire + ReLU + Dropout}(0{,}2)} 32
+     \xrightarrow{\text{Linéaire}} 2.
+\]
+Il est entraîné 40 époques (Adam, $\eta = 10^{-3}$, lots de 256) avec une entropie
+croisée pondérée par les poids de classe. Le meilleur état selon le F1 de
+validation est conservé (sélection de modèle sur la validation, jamais sur le test).
+
+\section{Résultats}
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des détecteurs sur le jeu de test (2\,202 flux, classe attaque)}
+\label{tab:detect}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Famille} & \textbf{Modèle} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1} & \textbf{FNR} \\
+\midrule
+\multirow{2}{*}{Supervisé}     & Régression logistique (réf.) & 0,985 & 0,978 & 0,981 & 2,24\,\% \\
+                               & \textbf{Forêt aléatoire}     & \textbf{1,000} & \textbf{0,995} & \textbf{0,998} & \textbf{0,50\,\%} \\
+\midrule
+\multirow{2}{*}{Non supervisé} & Isolation Forest (signal)    & 0,788 & 0,574 & 0,664 & 42,64\,\% \\
+                               & K-Means (signal)             & 1,000 & 0,696 & 0,821 & 30,42\,\% \\
+\midrule
+Réseau de neurones             & MLP PyTorch                  & 0,998 & 0,993 & 0,995 & 0,75\,\% \\
+Second framework               & MLP TensorFlow/Keras         & 0,995 & 0,985 & 0,990 & 1,50\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=7.5pt, width=0.95\textwidth, height=6.4cm,
+  ymin=0.5, ymax=1.04, ylabel={Score (classe attaque)},
+  symbolic x coords={LR,RF,IF,KM,MLP,TF},
+  xtick=data,
+  xticklabels={Rég.\ log., For.\ aléat., Isol.\ Forest, K-Means, MLP PyTorch, MLP Keras},
+  x tick label style={font=\footnotesize\sffamily},
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=3,draw=none,font=\footnotesize\sffamily},
+  enlarge x limits=0.09, axis lines*=left, ymajorgrids, grid style={dashed,gray!30},
+  yticklabel style={/pgf/number format/.cd,fixed,precision=1,use comma},
+]
+\addplot[fill=emsisteel!75,draw=emsisteel] coordinates
+  {(LR,0.985) (RF,1.000) (IF,0.788) (KM,1.000) (MLP,0.998) (TF,0.995)};
+\addplot[fill=redteam!70,draw=redteam] coordinates
+  {(LR,0.978) (RF,0.995) (IF,0.574) (KM,0.696) (MLP,0.993) (TF,0.985)};
+\addplot[fill=greenok!70,draw=greenok] coordinates
+  {(LR,0.981) (RF,0.998) (IF,0.664) (KM,0.821) (MLP,0.995) (TF,0.990)};
+\legend{Précision, Rappel, F1}
+\end{axis}
+\end{tikzpicture}
+\caption{Précision, rappel et F1 des détecteurs (axe tronqué à 0,5)}
+\label{fig:detect}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.32\textwidth}\centering
+  \maybefig{cm_logreg.png}{\linewidth}
+  \caption{Régression logistique}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\textwidth}\centering
+  \maybefig{cm_rf.png}{\linewidth}
+  \caption{Forêt aléatoire}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.32\textwidth}\centering
+  \maybefig{cm_mlp.png}{\linewidth}
+  \caption{MLP PyTorch}
+\end{subfigure}
+\caption{Matrices de confusion sur le jeu de test}
+\label{fig:cm}
+\end{figure}
+
+\section{Analyse}
+
+\paragraph{Supervisé.} La forêt aléatoire domine avec un seul type d'erreur
+résiduel : quelques attaques furtives manquées ($\text{FNR} = 0{,}5\,\%$) et
+\emph{aucun} faux positif. La régression logistique, limitée à une frontière
+linéaire, manque $2{,}2\,\%$ des attaques : c'est précisément le recouvrement créé par
+les attaques furtives qu'elle ne peut pas séparer. Le MLP PyTorch rejoint presque
+la forêt aléatoire ($\text{F1} = 0{,}995$) ; sur des données tabulaires de faible
+dimension, ce résultat est conforme à la littérature, où les ensembles d'arbres
+restent des références très compétitives.
+
+\paragraph{Non supervisé.} Les deux détecteurs non supervisés sont nettement
+inférieurs, ce qui est attendu : ils ne voient jamais les étiquettes. L'Isolation
+Forest manque $43\,\%$ des attaques, car les attaques furtives ne sont pas
+\enquote{isolables} et une partie du trafic bénin rare l'est. Le K-Means atteint une
+précision parfaite mais ne retrouve que $70\,\%$ des attaques : ses groupes
+\enquote{attaque} sont purs, mais les attaques furtives tombent dans des groupes
+majoritairement bénins.
+
+\begin{keybox}[Signal, pas verdict (C3)]
+Un score d'anomalie ou l'appartenance à un groupe n'est \emph{jamais} présenté comme
+la preuve d'une attaque. Dans la plateforme, les sorties non supervisées sont
+étiquetées \code{(signal)} : elles servent à orienter l'investigation et à
+repérer des comportements nouveaux qu'aucun modèle supervisé n'a vus, mais toute
+décision passe par le SOAR et la validation humaine.
+\end{keybox}
+
+% =====================================================================
+\chapter{Orchestration et réponse SOAR (module D)}\label{ch:soar}
+% =====================================================================
+
+\section{Flux de traitement d'une alerte}
+
+Le module D reçoit les probabilités d'attaque produites par le détecteur (D1),
+attribue une priorité documentée (D2), sélectionne un playbook (D3), produit des
+actions simulées (D4) et enregistre chaque décision dans un journal horodaté (D5).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.45cm and 0.5cm,
+  st/.style={draw=emsisteel, fill=emsilight, rounded corners=3pt, align=center,
+             font=\footnotesize\sffamily, minimum height=0.95cm, text width=2.6cm, line width=0.6pt},
+  dec/.style={draw=amber, fill=amberlight, diamond, aspect=2.1, align=center,
+              font=\scriptsize\sffamily, inner sep=1pt, text width=2.0cm, line width=0.6pt},
+  pb/.style={draw=blueteam, fill=bluelight, rounded corners=3pt, align=center,
+             font=\footnotesize\sffamily, minimum height=0.95cm, text width=3.1cm, line width=0.6pt},
+  hum/.style={draw=redteam, fill=redlight, rounded corners=3pt, align=center,
+             font=\footnotesize\sffamily, minimum height=0.95cm, text width=3.0cm, line width=0.6pt},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.7pt, color=emsinavy},
+]
+  \node[st] (in) {Probabilité d'attaque $\hat p$ (module C)};
+  \node[dec, right=of in] (thr) {$\hat p \geq 0{,}55$ ?};
+  \node[st, right=of thr] (pri) {Priorité\\haute / moyenne};
+  \node[dec, below=0.6cm of pri] (rt) {SSH, port 22 ou\\échecs $\geq 2$ ?};
+  \node[pb, below left=0.55cm and -0.6cm of rt] (p1) {\textbf{Playbook 1}\\Enquête connexions suspectes};
+  \node[pb, below right=0.55cm and -0.6cm of rt] (p2) {\textbf{Playbook 2}\\Tri d'anomalie réseau};
+  \node[st, below=2.25cm of rt, text width=4.2cm] (act) {Actions \textbf{SIMULÉES}\\ticket, analyse, blocage fictif proposé, escalade};
+  \node[hum, below=of act, text width=4.2cm] (hd) {Décision humaine : \code{pending}\\aucune action appliquée};
+  \node[st, below=of hd, text width=4.2cm, fill=greenlight, draw=greenok] (log) {Journal d'audit horodaté\\\code{soar_audit_log.jsonl}};
+  \node[st, below=0.6cm of thr, fill=white, draw=codegray, text width=2.0cm] (no) {Pas de ticket};
+
+  \draw[arr] (in) -- (thr);
+  \draw[arr] (thr) -- node[above,font=\scriptsize]{oui} (pri);
+  \draw[arr] (thr) -- node[left,font=\scriptsize]{non} (no);
+  \draw[arr] (pri) -- (rt);
+  \draw[arr] (rt) -| node[pos=0.25,above,font=\scriptsize]{oui} (p1);
+  \draw[arr] (rt) -| node[pos=0.25,above,font=\scriptsize]{non} (p2);
+  \draw[arr] (p1) |- (act);
+  \draw[arr] (p2) |- (act);
+  \draw[arr] (act) -- (hd);
+  \draw[arr] (hd) -- (log);
+\end{tikzpicture}
+\caption{Traitement d'une alerte par le SOAR simulé}
+\label{fig:soar}
+\end{figure}
+
+\section{Priorisation (D2)}
+
+La priorité est une fonction documentée de la probabilité d'attaque $\hat p$ fournie
+par la forêt aléatoire :
+\begin{equation}
+  \text{priorité}(\hat p) =
+  \begin{cases}
+    \text{haute}   & \text{si } \hat p \geq 0{,}85,\\
+    \text{moyenne} & \text{si } 0{,}55 \leq \hat p < 0{,}85,\\
+    \text{basse (pas de ticket)} & \text{sinon.}
+  \end{cases}
+\end{equation}
+Les seuils sont définis dans \code{config.yaml} et peuvent être ajustés selon la
+capacité de l'équipe d'analystes : abaisser le seuil moyen réduit les faux négatifs
+au prix d'une charge de tri plus élevée.
+
+\section{Playbooks (D3, D4)}
+
+\begin{table}[H]
+\centering
+\caption{Playbooks et actions simulées}
+\label{tab:playbooks}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm} Y Y@{}}
+\toprule
+ & \textbf{Playbook 1 — Enquête sur connexions suspectes} & \textbf{Playbook 2 — Tri d'anomalie réseau} \\
+\midrule
+Déclencheur & Service SSH, port 22 ou au moins deux échecs d'authentification & Toute autre alerte (reconnaissance, rafale, HTTP) \\
+Actions (toutes priorités) &
+  Ouvrir un ticket ; enrichir l'IP source avec une liste de réputation locale ;
+  demander l'analyse des journaux d'authentification &
+  Ouvrir un ticket de tri ; capturer les flux liés sur 5 minutes ;
+  demander confirmation à un analyste avant tout confinement \\
+Actions (priorité haute) &
+  \emph{Proposer} un blocage temporaire de l'IP (non appliqué) ; escalader au niveau 2 &
+  \emph{Proposer} une limitation de débit ou un blocage fictif (non appliqué) ; escalader au niveau 2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Journal d'audit (D5)}
+
+Chaque alerte traitée produit un enregistrement JSON horodaté contenant l'événement,
+la prédiction, la justification, le playbook, les actions, la décision humaine et le
+résultat simulé (listing~\ref{lst:audit}).
+
+\begin{lstlisting}[style=shstyle,caption={Enregistrement du journal d'audit (mis en forme)},label={lst:audit}]
+{
+  "ts": "2026-12-07T16:54:39",
+  "event": "flow #288 on port 80/http",
+  "prediction": {"attack_proba": 1.0, "priority": "high"},
+  "justification": "Anomalous flow on port 80 with attack probability 1.00.",
+  "playbook": "network_anomaly_triage",
+  "actions": [
+    "SIMULATED: open triage ticket (severity=high)",
+    "SIMULATED: capture related flows for 5 min window",
+    "SIMULATED: request analyst confirmation before any containment",
+    "SIMULATED: propose rate-limit / fake block of offending host (NOT applied)",
+    "SIMULATED: escalate to tier-2 analyst"
+  ],
+  "human_decision": "pending",
+  "simulated_result": "ticket created; containment proposed but NOT applied (simulation)"
+}
+\end{lstlisting}
+
+\section{Résultats}
+
+\begin{table}[H]
+\centering
+\caption{Activité du SOAR sur le jeu de test}
+\label{tab:soarres}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Indicateur} & \textbf{Valeur} \\
+\midrule
+Alertes traitées (sur 2\,202 flux)            & 399 \\
+\quad dont priorité haute                       & 388 \\
+\quad dont priorité moyenne                     & 11 \\
+Playbook \enquote{tri d'anomalie réseau}        & 268 \\
+Playbook \enquote{enquête connexions suspectes} & 131 \\
+Actions réellement appliquées                   & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le jeu de test contient environ 400 attaques ; le SOAR ouvre 399 tickets, ce qui
+traduit la très faible proportion de faux négatifs et l'absence de faux positifs de
+la forêt aléatoire. La concentration des alertes en priorité haute reflète la
+confiance élevée du modèle ; avec un détecteur moins tranché, la priorité moyenne
+jouerait un rôle de tampon pour l'analyste.
+
+% =====================================================================
+\chapter{Robustesse adversariale (module E)}\label{ch:adv}
+% =====================================================================
+
+\section{Modèle de menace (E1)}
+
+\begin{keybox}[Menace étudiée]
+Un attaquant connaît l'espace des caractéristiques et dispose d'un accès en boîte
+blanche au détecteur (MLP PyTorch). Il modifie ses propres flux d'attaque pour
+qu'ils soient classés comme bénins, sous trois contraintes : une amplitude bornée,
+des variables catégorielles inchangées et des valeurs qui restent dans le domaine
+observé en entraînement. Son objectif est de faire chuter le \emph{rappel} des
+attaques, c'est-à-dire de passer inaperçu.
+\end{keybox}
+
+L'hypothèse de la boîte blanche est volontairement pessimiste : elle mesure la pire
+dégradation plausible. Un attaquant réel ne disposerait au mieux que d'un accès en
+boîte noire, généralement moins efficace.
+
+\section{Attaque PGD contrainte (E2, E3, E6)}
+
+L'attaque utilise la descente de gradient projetée (PGD)~\cite{madry2018} de
+l'Adversarial Robustness Toolbox~\cite{nicolae2018}. À chaque itération, l'exemple
+est déplacé dans la direction qui augmente la perte du modèle, puis projeté sur
+l'ensemble des perturbations admissibles :
+\begin{equation}
+  \mathbf{x}^{(t+1)} = \Pi_{\mathcal{C}}\Big(\mathbf{x}^{(t)} + \boldsymbol{\eta} \odot \mathbf{m} \odot
+     \operatorname{sign}\big(\nabla_{\mathbf{x}} \mathcal{L}(f(\mathbf{x}^{(t)}), y)\big)\Big),
+\end{equation}
+où $\mathbf{m}$ est un masque qui vaut 1 sur les variables numériques et 0 sur les
+indicatrices one-hot, $\boldsymbol{\eta} = \boldsymbol{\varepsilon}/5$ est le pas par
+variable, et $\Pi_{\mathcal{C}}$ la projection sur
+\begin{equation}
+  \mathcal{C} = \Big\{\mathbf{x} \;:\; |x_j - x^{(0)}_j| \leq \varepsilon_j
+     \ \text{et}\ x_j \in [\min_j^{\text{train}};\max_j^{\text{train}}]\ \ \forall j\Big\},
+  \qquad \varepsilon_j = 0{,}10 \times (\max_j^{\text{train}} - \min_j^{\text{train}}).
+\end{equation}
+
+Le budget $\varepsilon_j$ est relatif à l'étendue de chaque variable, ce qui rend la
+perturbation comparable entre un ratio dans $[0;1]$ et un volume d'octets. L'attaque
+réalise 40 itérations.
+
+\begin{lstlisting}[caption={Contraintes métier de l'attaque (extrait de \code{module_e_adversarial.py})},label={lst:pgd}]
+mask = np.array([0.0 if "cat__" in n else 1.0 for n in ds.feature_names])  # freeze one-hot
+eps_vec = 0.10 * np.maximum(ds.feature_ranges[1] - ds.feature_ranges[0], 1e-6)
+
+atk = ProjectedGradientDescent(estimator=clf, eps=eps_vec, eps_step=eps_vec / 5.0,
+                               max_iter=40, targeted=False)
+X_adv = atk.generate(x=X_attacks, mask=mask)
+X_adv = np.clip(X_adv, ds.feature_ranges[0], ds.feature_ranges[1])  # stay in valid domain
+\end{lstlisting}
+
+\begin{keybox}[Pourquoi les attaques sur images ne se transposent pas directement]
+Une perturbation imperceptible sur des pixels peut produire, sur des données réseau,
+un flux impossible : un nombre de paquets négatif, un protocole à la fois TCP et UDP,
+un ratio supérieur à 1. Les contraintes ci-dessus, inspirées des travaux sur les
+attaques réalistes contre les IDS~\cite{apruzzese2022,pierazzi2020}, garantissent que
+les exemples adversariaux restent des flux plausibles.
+\end{keybox}
+
+\section{Mesure de la dégradation (E4)}
+
+L'attaque est appliquée aux seuls flux d'attaque du jeu de test, puisque l'objectif
+de l'attaquant est d'échapper à la détection.
+
+\section{Défense (E5) et réévaluation honnête (E6)}
+
+La défense combine deux mécanismes :
+\begin{enumerate}
+  \item \textbf{Validation des entrées} : toute entrée est ramenée dans le domaine
+        observé en entraînement, ce qui neutralise les valeurs hors domaine ;
+  \item \textbf{Entraînement adversarial} : des exemples adversariaux sont générés à
+        partir des attaques \emph{du jeu d'entraînement}, suréchantillonnés deux fois,
+        puis ajoutés à l'entraînement avec l'étiquette \enquote{attaque}.
+\end{enumerate}
+
+Pour une évaluation honnête, l'attaque est \textbf{relancée contre le modèle défendu}.
+Évaluer le modèle défendu avec des exemples calculés contre l'ancien modèle
+surestimerait la robustesse, car l'attaquant s'adapte toujours à la défense en place.
+
+\section{Résultats}
+
+\begin{table}[H]
+\centering
+\caption{Rappel de la classe attaque avant et après attaque, avec et sans défense}
+\label{tab:adv}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modèle} & \textbf{Rappel (propre)} & \textbf{Rappel (sous attaque)} & \textbf{Écart} \\
+\midrule
+MLP non défendu                    & 0,995 & 0,723 & $-0{,}272$ \\
+MLP défendu (entr.\ adversarial)   & 0,990 & 0,753 & $-0{,}237$ \\
+\midrule
+\multicolumn{3}{@{}l}{Rappel récupéré sous attaque grâce à la défense} & $\mathbf{+0{,}030}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=26pt, width=0.7\textwidth, height=6cm,
+  ymin=0.6, ymax=1.05, ylabel={Rappel (classe attaque)},
+  symbolic x coords={ND,D},
+  xtick=data,
+  xticklabels={MLP non défendu, MLP défendu},
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=2,draw=none,font=\footnotesize\sffamily},
+  nodes near coords,
+  nodes near coords style={font=\scriptsize\sffamily,/pgf/number format/.cd,fixed,precision=3,use comma},
+  enlarge x limits=0.45, axis lines*=left, ymajorgrids, grid style={dashed,gray!30},
+  yticklabel style={/pgf/number format/.cd,fixed,precision=1,use comma},
+]
+\addplot[fill=greenok!70,draw=greenok] coordinates {(ND,0.995) (D,0.990)};
+\addplot[fill=redteam!70,draw=redteam] coordinates {(ND,0.723) (D,0.753)};
+\legend{Données propres, Sous attaque PGD ($\varepsilon = 0{,}10$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Effet de l'attaque et de la défense sur le rappel des attaques (axe tronqué à 0,6)}
+\label{fig:adv}
+\end{figure}
+
+\section{Discussion}
+
+\begin{resultbox}[Ce que montrent les chiffres]
+\begin{itemize}[leftmargin=*]
+  \item \textbf{La vulnérabilité est réelle} : avec un budget de seulement $10\,\%$
+        de l'étendue de chaque variable et des perturbations valides, un attaquant
+        en boîte blanche échappe au détecteur dans $27\,\%$ des cas
+        (FNR : $0{,}5\,\% \rightarrow 27{,}7\,\%$).
+  \item \textbf{La défense aide, partiellement} : l'entraînement adversarial récupère
+        3 points de rappel sous attaque.
+  \item \textbf{Sans coût notable sur les données propres} : le rappel propre passe de
+        $0{,}995$ à $0{,}990$ ; la détection courante n'est pas dégradée.
+\end{itemize}
+\end{resultbox}
+
+\begin{lessonbox}[Un résultat modeste, rapporté tel quel]
+Il aurait été facile d'afficher une récupération spectaculaire : choisir une graine
+favorable, entraîner la défense avec un budget supérieur à celui de l'évaluation, ou
+réutiliser des exemples calculés contre l'ancien modèle. Nous avons refusé ces
+raccourcis. Une PGD contrainte contre un petit MLP est une attaque forte, et la
+littérature confirme qu'aucune défense empirique ne referme complètement l'écart.
+Une récupération partielle, mesurée face à un attaquant qui s'adapte, est le
+résultat défendable. Les pistes d'amélioration sont listées au chapitre~\ref{ch:limites}.
+\end{lessonbox}
+
+\paragraph{Boucle d'amélioration Red $\rightarrow$ Blue $\rightarrow$ Red (R3).}
+Le module E matérialise la boucle exigée par le cahier des charges : le binôme Red
+produit les perturbations (E1--E4), la Blue Team mesure la chute et met en place la
+défense (E5), puis le binôme Red réattaque le modèle défendu (E6).
+
+\paragraph{Note sur l'outillage (E6).} Une première version fixait $\varepsilon_j = 0$
+sur les variables catégorielles pour les figer, ce qu'ART refuse (le pas doit être
+strictement positif). La solution retenue, plus propre, conserve un budget positif
+partout et fige les indicatrices par le masque, qui annule le gradient sur ces
+dimensions.
+
+% =====================================================================
+\chapter{Mini-expériences complémentaires}\label{ch:mini}
+% =====================================================================
+
+\section{Apprentissage par renforcement : agent de tri (§\,7.6)}
+
+\subsection{Environnement simulé}
+
+Un agent reçoit des alertes et choisit une action parmi
+$\mathcal{A} = \{\text{ignorer}, \text{analyser}, \text{escalader}\}$. L'état est discret :
+$s = (\text{gravité}, \text{confiance}, \text{coût})$ avec trois niveaux chacun,
+soit $3^3 = 27$ états. La probabilité qu'une alerte soit réellement malveillante
+croît avec la gravité et la confiance :
+\begin{equation}
+  P(\text{malveillante} \mid s) = \min\big(0{,}95;\ 0{,}1 + 0{,}25\,\text{gravité} + 0{,}2\,\text{confiance}\big).
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{Fonction de récompense de l'environnement}
+\label{tab:reward}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Action} & \textbf{Alerte malveillante} & \textbf{Alerte bénigne} \\
+\midrule
+Ignorer   & $-8 - 3\,\text{gravité}$ & $+1$ \\
+Analyser  & $-1 - 0{,}5\,\text{coût} + 4$ & $-1 - 0{,}5\,\text{coût} + 0{,}5$ \\
+Escalader & $-2 - \text{coût} + 6 + 2\,\text{gravité}$ & $-2 - \text{coût} - 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La fonction encode le compromis opérationnel : manquer un incident est très coûteux
+et d'autant plus que la gravité est forte, tandis qu'une escalade inutile gaspille le
+temps des analystes de niveau 2.
+
+\subsection{Q-learning tabulaire}
+
+Chaque épisode traite une alerte (épisode à une étape, état suivant terminal). La
+mise à jour de Watkins~\cite{watkins1992} se réduit alors à :
+\begin{equation}
+  Q(s,a) \leftarrow Q(s,a) + \alpha\big[r - Q(s,a)\big],
+\end{equation}
+avec $\alpha = 0{,}2$, une exploration $\varepsilon$-gloutonne ($\varepsilon = 0{,}1$)
+et 4\,000 épisodes. Le facteur d'actualisation $\gamma = 0{,}9$ est conservé dans la
+formule générale mais n'intervient pas, l'état suivant étant terminal.
+
+\subsection{Résultats}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=11pt, width=0.78\textwidth, height=5.4cm,
+  xmin=-7, xmax=2.6, xlabel={Récompense moyenne par alerte (20\,000 alertes)},
+  symbolic y coords={ignore,escalate,analyze,rule,q},
+  ytick=data,
+  yticklabels={Toujours ignorer, Toujours escalader, Toujours analyser, Règle à seuils, \textbf{Q-learning}},
+  y tick label style={font=\footnotesize\sffamily},
+  nodes near coords,
+  nodes near coords style={font=\scriptsize\sffamily,/pgf/number format/.cd,fixed,precision=2,use comma},
+  axis lines*=left, xmajorgrids, grid style={dashed,gray!30},
+  extra x ticks={0}, extra x tick style={grid=major,grid style={black,solid}},
+]
+\addplot[fill=blueteam!70,draw=blueteam] coordinates
+  {(-6.026,ignore) (0.865,escalate) (0.903,analyze) (1.140,rule) (1.711,q)};
+\end{axis}
+\end{tikzpicture}
+\caption{Politique apprise contre politiques de référence}
+\label{fig:rl}
+\end{figure}
+
+L'agent Q-learning obtient une récompense moyenne de $1{,}71$ par alerte, soit
+$+50\,\%$ par rapport à la meilleure référence (règle à seuils, $1{,}14$). Il apprend
+une politique nuancée : il escalade les alertes graves et confiantes, analyse les cas
+intermédiaires et n'ignore que les alertes de faible gravité et de faible confiance,
+et il tient compte du coût, ce que la règle à seuils ignore.
+
+\begin{keybox}[Portée]
+Il s'agit d'un simulateur de décision : l'agent n'agit sur aucune infrastructure.
+Ses récompenses sont des hypothèses de modélisation ; un déploiement réel exigerait
+de les calibrer avec les analystes.
+\end{keybox}
+
+\section{Second framework : TensorFlow/Keras (§\,7.7)}
+
+Le MLP principal étant en PyTorch, le binôme Red a reproduit un mini-classifieur en
+TensorFlow/Keras sur les mêmes données préparées, sans maintenir deux systèmes
+complets : architecture $18 \rightarrow 32 \rightarrow 16 \rightarrow 1$ (sigmoïde),
+Adam, 15 époques, poids de classe identiques.
+
+\begin{table}[H]
+\centering
+\caption{MLP PyTorch contre MLP TensorFlow/Keras}
+\label{tab:tf}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Implémentation} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1} & \textbf{Époques} \\
+\midrule
+PyTorch ($18{\to}64{\to}32{\to}2$) & 0,998 & 0,993 & 0,995 & 40 \\
+TensorFlow/Keras ($18{\to}32{\to}16{\to}1$) & 0,995 & 0,985 & 0,990 & 15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les deux implémentations convergent vers des performances comparables. PyTorch a été
+retenu comme framework principal pour sa boucle d'entraînement explicite, qui facilite
+la sélection sur la validation et l'intégration avec ART ; Keras se distingue par la
+concision de son API de haut niveau.
+
+% =====================================================================
+\chapter{Démonstration de bout en bout et reproductibilité}\label{ch:demo}
+% =====================================================================
+
+\section{Scénario de démonstration (§\,9)}
+
+\begin{table}[H]
+\centering
+\caption{Les cinq étapes de la démonstration et leur implémentation}
+\label{tab:demo}
+\small
+\begin{tabularx}{\textwidth}{@{}c Y l@{}}
+\toprule
+\textbf{Étape} & \textbf{Description} & \textbf{Implémentation} \\
+\midrule
+1 & Un événement contrôlé est produit dans le laboratoire & \code{datagen.py} \\
+2 & Le collecteur enregistre les événements horodatés & \code{module_b_data.py} \\
+3 & Le détecteur IA classe les observations, le tableau de bord affiche & \code{module_c_detection.py} \\
+4 & Un playbook est sélectionné, la réponse est simulée et tracée & \code{module_d_soar.py} \\
+5 & Variante adversariale, mesure, défense, comparaison & \code{module_e_adversarial.py} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+L'ensemble s'exécute en une commande :
+\begin{lstlisting}[style=shstyle]
+python run_demo.py              # chaine complete, environ 1 a 2 minutes sur CPU
+streamlit run dashboard/app.py  # tableau de bord : Detection, SOAR, Adversarial, RL, Red Team
+pytest -q                       # 12 tests
+\end{lstlisting}
+
+La commande produit 18 artefacts dans \code{outputs/} : 5 modèles entraînés,
+3 matrices de confusion, le journal d'audit SOAR et 9 rapports, dont une matrice de
+preuves (\code{evidence_matrix.md}) qui récapitule toute l'exécution. Un guide pas à
+pas pour le jour de la soutenance (\code{DEMO.md}) accompagne le dépôt.
+
+\section{Tableau de bord}
+
+Le tableau de bord Streamlit présente cinq onglets : comparaison des détecteurs et
+matrices de confusion ; activité SOAR et extrait du journal d'audit ; robustesse
+adversariale avant et après défense ; récompenses du RL ; résultats de l'assistant
+Red Team et priorité des scénarios. Il lit uniquement les artefacts produits par la
+chaîne et ne déclenche aucune action.
+
+\section{Reproductibilité et tests}
+
+\begin{itemize}
+  \item \textbf{Configuration unique} : \code{config.yaml} centralise volumes, budgets,
+        hyperparamètres et graine (42).
+  \item \textbf{Graines fixées} : Python, NumPy, PyTorch et TensorFlow.
+  \item \textbf{Dépendances épinglées} : \code{requirements.txt} fixe les versions exactes.
+  \item \textbf{Régénération complète} : la suppression de \code{outputs/} et
+        \code{data/} suivie de \code{run_demo.py} reproduit l'ensemble des résultats.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Couverture de la suite de tests (12 tests, environ 30 secondes)}
+\label{tab:tests}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Domaine} & \textbf{Propriétés vérifiées} \\
+\midrule
+Générateur & Schéma complet ; cohérence étiquette / scénario ; reproductibilité ; présence des défauts injectés \\
+Module B   & Absence d'identifiants et de variable dérivée de l'étiquette ; poids de classe ; centrage sur l'entraînement \\
+Module A   & L'assistant IA ne fait pas moins bien que la règle ; classement produit \\
+Module C   & F1 de la forêt aléatoire $> 0{,}8$ ; probabilités dans $[0;1]$ \\
+Module D   & Toutes les actions préfixées \code{SIMULATED:} ; décision humaine \code{pending} ; \textbf{refus d'exécution si} \code{simulate_only} \textbf{est faux} \\
+Module E   & L'attaque ne fait pas remonter le rappel ; le modèle défendu reste utilisable \\
+RL         & La politique apprise bat \enquote{toujours ignorer} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\chapter{Limites, éthique et perspectives}\label{ch:limites}
+% =====================================================================
+
+\section{Limites}
+
+\begin{itemize}
+  \item \textbf{Données synthétiques.} Les profils statistiques simplifient le trafic
+        réel : pas de saisonnalité, pas de dérive, pas de contenu applicatif. Les
+        performances supervisées élevées doivent être lues comme une borne haute ; une
+        validation sur UNSW-NB15 ou CIC-IDS2017 est la prochaine étape naturelle.
+  \item \textbf{Variables au niveau du flux.} Les attaques applicatives (injections
+        HTTP) ne sont vues qu'à travers leurs volumes ; une vue de niveau 7 serait
+        nécessaire pour les caractériser finement.
+  \item \textbf{Imputation avant découpage.} Une fuite théorique, négligeable ici,
+        que l'intégration de l'imputeur dans le pipeline supprimerait.
+  \item \textbf{Menace en boîte blanche unique.} Seule la PGD a été évaluée ; des
+        attaques en boîte noire et des contraintes inter-variables (par exemple
+        $\text{octets} \geq \text{paquets} \times 20$) restent à étudier.
+  \item \textbf{RL simplifié.} Épisodes à une étape et récompenses non calibrées sur
+        des données d'analystes réels.
+  \item \textbf{Équipe de trois.} La charge Blue, portée par une seule personne, a
+        limité l'exploration des bonus (SHAP, collecte quasi temps réel).
+\end{itemize}
+
+\section{Éthique et usage responsable}
+
+\begin{safetybox}[Engagement de l'équipe]
+Toutes les activités offensives de ce projet sont simulées dans un laboratoire
+isolé. Le dépôt ne contient aucun outil capable d'atteindre une cible réelle, aucune
+donnée personnelle et aucun secret. Les réponses automatiques restent des
+propositions soumises à validation humaine. Les techniques adversariales sont
+étudiées dans un but défensif : comprendre comment un détecteur peut être contourné
+pour mieux le protéger.
+\end{safetybox}
+
+Deux enjeux méritent d'être soulignés. Le premier est l'\textbf{automatisation de la
+réponse} : un SOAR qui bloquerait automatiquement sur la foi d'un modèle pourrait
+couper un service légitime, d'où le choix de la simulation et de la validation
+humaine par défaut. Le second est la \textbf{double finalité} des travaux
+adversariaux : nous ne publions que des perturbations contraintes sur des données
+synthétiques, accompagnées de leur défense.
+
+\section{Perspectives}
+
+\begin{enumerate}
+  \item Valider la chaîne sur UNSW-NB15 et CIC-IDS2017, en vérifiant la généralisation
+        d'un jeu à l'autre.
+  \item Ajouter l'interprétabilité SHAP pour expliquer chaque alerte à l'analyste.
+  \item Renforcer la robustesse : compression de caractéristiques, ensembles de
+        détecteurs hétérogènes, contraintes inter-variables dans l'attaque et la défense.
+  \item Brancher une collecte quasi temps réel (Zeek ou Suricata) sur un réseau de
+        laboratoire isolé.
+  \item Intégrer l'agent RL au SOAR comme aide à la décision, avec des récompenses
+        calibrées par les analystes.
+  \item Connecter les playbooks à un orchestrateur open source (Shuffle) en mode
+        simulation.
+\end{enumerate}
+
+% =====================================================================
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{Conclusion générale}
+
+Ce projet a abouti à une plateforme complète et reproductible qui enchaîne simulation
+offensive, préparation des données, détection, réponse simulée et évaluation de la
+robustesse, dans un laboratoire entièrement isolé.
+
+Les résultats répondent à la problématique sur ses quatre volets. \emph{L'IA assiste
+les tests offensifs} : l'assistant du binôme Red surpasse nettement une règle
+manuelle (F1 macro $0{,}996$ contre $0{,}883$) et priorise les scénarios. \emph{L'IA
+détecte les menaces} : la forêt aléatoire et le MLP atteignent un F1 de $0{,}998$ et
+$0{,}995$, tandis que les détecteurs non supervisés jouent leur rôle de signal
+complémentaire. \emph{L'IA recommande des réponses} : le SOAR simulé trie, priorise et
+documente 399 alertes sans appliquer une seule action non validée, et l'agent de
+renforcement apprend une politique de tri meilleure que toutes les références.
+\emph{L'IA doit être protégée} : une attaque adversariale contrainte fait passer le
+taux de faux négatifs de $0{,}5\,\%$ à $27{,}7\,\%$, et la défense n'en récupère qu'une
+partie.
+
+Ce dernier résultat est peut-être le plus instructif. Un détecteur presque parfait sur
+données propres peut rester fragile face à un adversaire qui s'adapte : la performance
+ordinaire ne garantit pas la robustesse, et toute affirmation de robustesse doit être
+mesurée contre un attaquant qui connaît la défense. C'est la raison pour laquelle nous
+avons préféré un résultat modeste et honnête à un résultat flatteur.
+
+Au-delà des chiffres, le projet a montré l'intérêt de faire travailler ensemble Red
+Team et Blue Team : chaque attaque documentée par l'un est devenue une donnée, un test
+ou une défense pour l'autre.
+
+% =====================================================================
+%  BIBLIOGRAPHIE
+% =====================================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliographie}
+\begin{thebibliography}{99}
+
+\bibitem{abadi2016}
+M.~Abadi, P.~Barham, J.~Chen \emph{et al.}
+\newblock TensorFlow: A system for large-scale machine learning.
+\newblock In \emph{12th USENIX Symposium on Operating Systems Design and
+  Implementation (OSDI)}, pages 265--283, 2016.
+
+\bibitem{apruzzese2022}
+G.~Apruzzese, M.~Andreolini, L.~Ferretti, M.~Marchetti et M.~Colajanni.
+\newblock Modeling realistic adversarial attacks against network intrusion
+  detection systems.
+\newblock \emph{Digital Threats: Research and Practice}, 3(3):1--19, 2022.
+
+\bibitem{arp2022}
+D.~Arp, E.~Quiring, F.~Pendlebury, A.~Warnecke, F.~Pierazzi, C.~Wressnegger,
+  L.~Cavallaro et K.~Rieck.
+\newblock Dos and don'ts of machine learning in computer security.
+\newblock In \emph{31st USENIX Security Symposium}, pages 3971--3988, 2022.
+
+\bibitem{breiman2001}
+L.~Breiman.
+\newblock Random forests.
+\newblock \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{goodfellow2015}
+I.~J.~Goodfellow, J.~Shlens et C.~Szegedy.
+\newblock Explaining and harnessing adversarial examples.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2015.
+
+\bibitem{liu2008}
+F.~T.~Liu, K.~M.~Ting et Z.-H.~Zhou.
+\newblock Isolation forest.
+\newblock In \emph{8th IEEE International Conference on Data Mining (ICDM)},
+  pages 413--422, 2008.
+
+\bibitem{madry2018}
+A.~Madry, A.~Makelov, L.~Schmidt, D.~Tsipras et A.~Vladu.
+\newblock Towards deep learning models resistant to adversarial attacks.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2018.
+
+\bibitem{moustafa2015}
+N.~Moustafa et J.~Slay.
+\newblock UNSW-NB15: a comprehensive data set for network intrusion detection
+  systems.
+\newblock In \emph{Military Communications and Information Systems Conference
+  (MilCIS)}, IEEE, 2015.
+
+\bibitem{nicolae2018}
+M.-I.~Nicolae, M.~Sinn, M.~N.~Tran \emph{et al.}
+\newblock Adversarial Robustness Toolbox v1.0.0.
+\newblock \emph{arXiv preprint arXiv:1807.01069}, 2018.
+
+\bibitem{paszke2019}
+A.~Paszke, S.~Gross, F.~Massa \emph{et al.}
+\newblock PyTorch: An imperative style, high-performance deep learning library.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)},
+  volume~32, 2019.
+
+\bibitem{pedregosa2011}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort \emph{et al.}
+\newblock Scikit-learn: Machine learning in Python.
+\newblock \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\bibitem{pierazzi2020}
+F.~Pierazzi, F.~Pendlebury, J.~Cortellazzi et L.~Cavallaro.
+\newblock Intriguing properties of adversarial ML attacks in the problem space.
+\newblock In \emph{IEEE Symposium on Security and Privacy (S\&P)}, pages 1332--1349, 2020.
+
+\bibitem{sharafaldin2018}
+I.~Sharafaldin, A.~H.~Lashkari et A.~A.~Ghorbani.
+\newblock Toward generating a new intrusion detection dataset and intrusion
+  traffic characterization.
+\newblock In \emph{4th International Conference on Information Systems Security
+  and Privacy (ICISSP)}, pages 108--116, 2018.
+
+\bibitem{sommer2010}
+R.~Sommer et V.~Paxson.
+\newblock Outside the closed world: On using machine learning for network
+  intrusion detection.
+\newblock In \emph{IEEE Symposium on Security and Privacy (S\&P)}, pages 305--316, 2010.
+
+\bibitem{watkins1992}
+C.~J.~C.~H.~Watkins et P.~Dayan.
+\newblock Q-learning.
+\newblock \emph{Machine Learning}, 8(3--4):279--292, 1992.
+
+\end{thebibliography}
+
+% =====================================================================
+%  ANNEXES
+% =====================================================================
+\appendix
+\renewcommand{\chaptername}{Annexe}
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\color{emsinavy}}
+  {\large\scshape Annexe~\thechapter}
+  {4pt}
+  {\Huge\bfseries}
+  [\vspace{4pt}{\color{emsisteel}\titlerule[1.2pt]}]
+
+% ---------------------------------------------------------------------
+\chapter{Exemple de fiche scénario (annexe B)}\label{ann:fiche}
+% ---------------------------------------------------------------------
+
+\begin{tcolorbox}[enhanced,colback=redlight,colframe=redteam,arc=2pt,boxrule=0.6pt,
+  title=Scénario 2 — Connexions SSH échouées simulées,fonttitle=\sffamily\bfseries]
+\small
+\begin{tabularx}{\linewidth}{@{}p{3.2cm} Y@{}}
+\textbf{Identifiant} & A1-bruteforce \\
+\textbf{Responsables} & Binôme Red Team (M.~Ayyadi, S.~Lahfia) \\
+\textbf{Statut} & Autorisé — laboratoire isolé uniquement \\[4pt]
+\textbf{Hypothèse} & Une tentative de connexion par dictionnaire contre SSH produit
+  des flux d'authentification courts et répétés sur le port 22, avec un nombre élevé
+  d'échecs, séparables d'un usage légitime de SSH. \\[4pt]
+\textbf{Contexte} & Simulé par \code{datagen._bruteforce} ; aucun test d'identifiants
+  réel n'est effectué. Un équivalent réel viserait uniquement le SSH d'une VM de
+  laboratoire, avec des comptes jetables et un nombre de tentatives borné. \\[4pt]
+\textbf{Événements attendus} & \code{service = ssh}, \code{dst_port = 22},
+  \code{proto = tcp} ; \code{failed_logins} élevé (souvent $\approx 10$) ;
+  \code{conn_count} modéré vers le même hôte ; durée courte. \\[4pt]
+\textbf{Preuves observées} & Flux étiquetés \code{bruteforce} ; routés par le SOAR
+  vers le playbook \enquote{enquête sur connexions suspectes} (131 alertes) ;
+  2\textsuperscript{e} rang de priorité dans le module A. \\[4pt]
+\textbf{Limites} & Ne modélise ni une connexion réussie ni un mouvement latéral
+  (hors périmètre) ; force brute distribuée ou lente non représentée. \\
+\end{tabularx}
+\end{tcolorbox}
+
+Les trois autres fiches (reconnaissance, trafic anormal, tests HTTP) suivent le même
+format dans le dossier \code{scenarios/} du dépôt.
+
+% ---------------------------------------------------------------------
+\chapter{Fiche de contributions}\label{ann:contrib}
+% ---------------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Répartition des contributions par membre}
+\label{tab:contrib}
+\small
+\begin{tabularx}{\textwidth}{@{}Y C C C@{}}
+\toprule
+\textbf{Domaine} & \textcolor{redteam}{\textbf{M.~Ayyadi}} & \textcolor{redteam}{\textbf{S.~Lahfia}} & \textcolor{blueteam}{\textbf{H.~Lzaar}} \\
+\midrule
+Architecture et périmètre (commun)            & co-pilote & co-pilote & co-pilote \\
+Générateur de traces (\code{datagen.py})      & pilote    & appui     & --- \\
+Fiches scénario (A3)                          & appui     & pilote    & --- \\
+Module A — assistant et règle (A2, A4)        & pilote    & appui     & --- \\
+Module B — données et qualité                 & ---       & ---       & pilote \\
+Module C — détection                          & ---       & ---       & pilote \\
+Module D — SOAR et audit                      & ---       & ---       & pilote \\
+Module E1--E4 — attaque adversariale          & pilote    & co-pilote & --- \\
+Module E5--E6 — défense et réévaluation       & appui     & ---       & pilote \\
+Mini-expérience RL (§\,7.6)                   & ---       & ---       & pilote \\
+Mini-exemple TensorFlow (§\,7.7)              & pilote    & appui     & --- \\
+Tableau de bord et intégration (commun)       & co        & co        & co \\
+Rapport, soutenance, démonstration (commun)   & co        & co        & co \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Compréhension croisée (R4).} Les membres Red sont en mesure d'expliquer
+les contrôles anti-fuite du module B et le choix des métriques ; le membre Blue est en
+mesure d'expliquer le modèle de menace de la PGD contrainte et les fiches scénario.
+
+% ---------------------------------------------------------------------
+\chapter{Journal d'expériences}\label{ann:journal}
+% ---------------------------------------------------------------------
+
+Conformément à la recommandation L2, le journal conserve les pistes abandonnées, les
+échecs et ce qu'ils ont appris à l'équipe.
+
+\begin{table}[H]
+\centering
+\caption{Décisions et incidents marquants}
+\label{tab:journal}
+\small
+\begin{tabularx}{\textwidth}{@{}c p{3.2cm} Y Y@{}}
+\toprule
+\textbf{N°} & \textbf{Sujet} & \textbf{Constat ou problème} & \textbf{Décision et leçon} \\
+\midrule
+D1 & Jeu de données & Téléchargement de jeux publics ou génération propre ? &
+  Jeu construit par l'équipe : isolement, reproductibilité, lien Red/Blue. Jeux
+  publics documentés comme alternative directe. \\
+D2 & Détection trop parfaite & F1 de $1{,}000$ pour tous les modèles supervisés. &
+  Ajout de $18\,\%$ d'attaques furtives. Un banc d'essai qu'on ne peut pas rater
+  n'en est pas un. \\
+D3 & Erreur de type pandas 3 & Affectation de flottants dans des colonnes entières refusée. &
+  Conversion en flottant avant le mélange, retour aux entiers ensuite. \\
+D4 & Pas nul refusé par ART & $\varepsilon = 0$ sur les catégorielles rendait le pas nul. &
+  Budget positif partout, catégorielles figées par le masque. Contraindre par le
+  masque ou la projection, pas en amputant $\varepsilon$. \\
+D5 & Défense modeste & Récupération de $+0{,}03$ seulement. &
+  Résultat conservé tel quel, sans réglage opportuniste ; attaque relancée contre
+  le modèle défendu. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\chapter{Structure du dépôt et commandes}\label{ann:depot}
+% ---------------------------------------------------------------------
+
+\begin{lstlisting}[style=shstyle,caption={Arborescence du dépôt}]
+ai-redblue/
+|-- config.yaml               # configuration unique (graine, volumes, hyperparametres)
+|-- run_demo.py               # demonstration de bout en bout (section 9)
+|-- DEMO.md                   # guide pas a pas pour la soutenance
+|-- requirements.txt          # dependances epinglees
+|-- scenarios/                # fiches scenario (annexe B)
+|-- src/redblue/
+|   |-- common.py             # chemins, configuration, graines, journalisation
+|   |-- datagen.py            # simulateurs de scenarios -> traces de laboratoire
+|   |-- module_a_redteam.py   # assistant IA contre regle, priorite des scenarios
+|   |-- module_b_data.py      # preparation, qualite, decoupage, anti-fuite
+|   |-- module_c_detection.py # LR, RF, K-Means, Isolation Forest, MLP PyTorch
+|   |-- module_d_soar.py      # priorisation, playbooks, actions simulees, audit
+|   |-- module_e_adversarial.py # PGD contrainte (ART), defense, avant/apres
+|   |-- rl_experiment.py      # agent de tri Q-learning
+|   |-- second_framework_tf.py  # mini-exemple TensorFlow/Keras
+|   |-- metrics.py            # metriques centrees sur la classe attaque
+|   `-- pipeline.py           # orchestration et matrice de preuves
+|-- dashboard/app.py          # tableau de bord Streamlit
+|-- tests/                    # 12 tests pytest
+`-- docs/                     # rapport, fiche de contributions, journal
+\end{lstlisting}
+
+\begin{lstlisting}[style=shstyle,caption={Installation et exécution}]
+python -m venv .venv
+.venv\Scripts\activate                     # Windows (Linux/macOS : source .venv/bin/activate)
+pip install -r requirements.txt
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+python run_demo.py
+streamlit run dashboard/app.py
+pytest -q
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,70 @@
+"""Tests for Modules A, C, D, E, the RL experiment, and safety invariants."""
+import numpy as np
+
+from redblue.metrics import classification_metrics
+
+
+def test_metrics_basic():
+    m = classification_metrics([0, 0, 1, 1], [0, 1, 1, 1])
+    assert m["confusion_matrix"] == {"tn": 1, "fp": 1, "fn": 0, "tp": 2}
+    assert m["recall"] == 1.0
+
+
+def test_module_a_ai_beats_or_matches_rule(small_config):
+    from redblue import datagen as dg, module_a_redteam
+    df = dg.generate_dataset(small_config)
+    df[dg.NUMERIC_FEATURES] = df[dg.NUMERIC_FEATURES].fillna(df[dg.NUMERIC_FEATURES].median())
+    res = module_a_redteam.run(small_config, df=df)
+    ai = res["comparison"]["ai_assistant"]["macro_f1"]
+    rule = res["comparison"]["rule_baseline"]["macro_f1"]
+    assert ai >= rule - 1e-9          # the learned assistant should not lose to the rule
+    assert res["scenario_priority"][0]["rank"] == 1
+
+
+def test_module_c_supervised_reasonable(dataset, small_config):
+    from redblue.module_c_detection import train_supervised
+    results, _, proba = train_supervised(dataset, small_config)
+    assert results["random_forest"]["f1"] > 0.8        # should learn the task
+    assert proba.shape[0] == dataset.X_test.shape[0]
+    assert ((proba >= 0) & (proba <= 1)).all()
+
+
+def test_module_d_soar_is_simulated(dataset, small_config):
+    from redblue.module_c_detection import train_supervised
+    from redblue.module_d_soar import run
+    _, _, proba = train_supervised(dataset, small_config)
+    out = run(dataset.raw_test, proba, small_config)
+    assert out["summary"]["simulate_only"] is True
+    # every action must be explicitly simulated (safety rule, section 3)
+    for alert in out["alerts"]:
+        assert alert["human_decision"] == "pending"
+        assert all(a.startswith("SIMULATED:") for a in alert["actions"])
+    assert set(out["summary"]["by_playbook"]).issubset(
+        {"suspicious_login_investigation", "network_anomaly_triage"})
+
+
+def test_module_d_refuses_non_simulated(dataset, small_config):
+    import copy
+    import pytest
+    from redblue.module_d_soar import run
+    cfg = copy.deepcopy(small_config)
+    cfg["soar"]["simulate_only"] = False
+    with pytest.raises(AssertionError):
+        run(dataset.raw_test, np.ones(len(dataset.raw_test)), cfg)
+
+
+def test_rl_learns_better_than_ignoring(small_config):
+    from redblue.rl_experiment import run
+    res = run(small_config)
+    scores = res["avg_reward"]
+    assert scores["q_learning"] > scores["always_ignore"]
+    assert scores["q_learning"] >= scores["rule_threshold"] - 0.3
+
+
+def test_module_e_attack_degrades_recall(dataset, small_config):
+    from redblue.module_e_adversarial import run
+    res = run(dataset, small_config)
+    # a bounded valid attack should reduce attack-class recall (E4)
+    assert res["undefended"]["recall_drop"] >= 0.0
+    # defended model keeps clean recall usable (no collapse)
+    assert res["defended_adversarial_training"]["clean"]["recall"] > 0.6

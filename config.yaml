@@ -1,0 +1,49 @@
+# ============================================================================
+# AI Red Team & Blue Team — central configuration
+# Everything downstream (datagen, models, SOAR, adversarial) reads this file,
+# so a run is fully reproducible from one place.
+# ============================================================================
+
+seed: 42                     # global RNG seed — reproducibility (deliverables §12)
+
+# ---- Synthetic lab dataset (team-built, section B1) ------------------------
+data:
+  n_benign: 9000             # benign flows (majority class -> realistic imbalance)
+  attack_mix:                # number of flows generated per Red-Team scenario
+    recon: 700               # authorized port/host reconnaissance
+    bruteforce: 600          # simulated failed SSH logins
+    dos: 400                 # anomalous pre-recorded traffic burst
+    web_attack: 300          # HTTP tests against local vulnerable app
+  stealth_fraction: 0.18     # fraction of attacks blended toward benign (class overlap)
+  test_size: 0.20            # held-out test fraction
+  val_size: 0.20             # validation fraction (taken from the train part)
+
+# ---- Module C — detection models -------------------------------------------
+detection:
+  rf_estimators: 300
+  isoforest_contamination: auto
+  kmeans_clusters: 5
+  mlp:
+    hidden: [64, 32]
+    epochs: 40
+    batch_size: 256
+    lr: 0.001
+
+# ---- Module D — SOAR -------------------------------------------------------
+soar:
+  # Priority thresholds applied to the detector's attack probability.
+  priority_thresholds: {high: 0.85, medium: 0.55}
+  simulate_only: true        # SAFETY: responses are simulated by default (section 3)
+
+# ---- Module E — adversarial robustness -------------------------------------
+adversarial:
+  epsilon: 0.10              # max perturbation, as fraction of each feature range
+  max_iter: 40
+  defense_noise_sigma: 0.0   # reserved; defense = input validation + adv. training
+
+# ---- Mini reinforcement-learning experiment (section 7.6) ------------------
+rl:
+  episodes: 4000
+  alpha: 0.2
+  gamma: 0.9
+  epsilon: 0.1
