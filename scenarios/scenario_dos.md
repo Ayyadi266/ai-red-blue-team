@@ -3,6 +3,9 @@
 - **ID:** A1-dos
 - **Owner:** Red Team (Mohammed Ayyadi, Soufian Lahfia)
 - **Status:** authorized — isolated lab, pre-recorded trace only
+- **A1 list item:** « trafic anormal préenregistré ». The label `dos` is an internal
+  short name for this item only: no live denial-of-service is run, no load is
+  generated, and the scenario is not outside the authorized list.
 
 ## Hypothesis
 A volumetric burst toward a web port produces flows with very high packet/byte
