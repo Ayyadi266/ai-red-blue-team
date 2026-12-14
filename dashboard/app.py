@@ -111,6 +111,14 @@ with tab_adv:
         st.markdown("**E5(b) — validation des entrées à l'inférence** "
                     "(modèle non défendu, mesurée séparément de l'entraînement adversarial)")
         st.dataframe(pd.DataFrame(e["input_validation"]), width='stretch')
+    p = e.get("plausibility")
+    if p:
+        st.markdown("**E3 — plausibilité des flux adversariaux (unités réelles)**")
+        st.dataframe(pd.DataFrame({"flux adversariaux": p["adversarial"],
+                                   "attaques propres (référence)": p["reference_clean_attacks"]}),
+                     width='stretch')
+        st.caption(f"Rappel sous attaque tel que fabriqué : {p['recall_under_attack_as_crafted']} "
+                   f"→ après réalisation en vrais flux : {p['recall_under_attack_after_realisation']}")
 
 # ---- RL --------------------------------------------------------------------
 with tab_rl:

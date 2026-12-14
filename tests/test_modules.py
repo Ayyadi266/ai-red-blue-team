@@ -132,6 +132,28 @@ def test_module_e_attack_degrades_recall(dataset, small_config):
             >= v["naive_attacker"]["no_validation"]["recall"])
 
 
+def test_e3_plausibility_checker(dataset):
+    """Audit #14 / E3: raw-unit plausibility checks and realisation work."""
+    from redblue.module_e_adversarial import PlausibilityChecker
+
+    pc = PlausibilityChecker(dataset)
+    raw = pc.to_raw(dataset.X_train)
+    np.testing.assert_allclose(pc.from_raw(raw, dataset.X_train), dataset.X_train, atol=1e-4)
+    rep = pc.report(dataset.X_train)
+    assert rep["rate_bounds"] == 1.0                   # training data is in its own bounds
+    assert rep["rate_physical"] == 1.0
+    # a negative packet count / fractional count is caught, and realisation repairs it
+    bad = raw.iloc[:3].copy()
+    bad.loc[bad.index[0], "src_pkts"] = -4.0
+    bad.loc[bad.index[1], "src_pkts"] = 7.4
+    c = pc.checks(bad)
+    assert not c["physical"].iloc[0]
+    assert not c["integral"].iloc[1]
+    fixed = pc.checks(pc.realise(bad))
+    assert fixed["physical"].all()
+    assert fixed["integral"].all()
+
+
 def test_input_validator_clip_and_reject(dataset):
     """E5(b): out-of-domain numerics and broken one-hot blocks are caught and repaired."""
     from redblue.module_e_adversarial import InputValidator

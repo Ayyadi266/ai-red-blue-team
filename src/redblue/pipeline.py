@@ -78,6 +78,8 @@ def run_all(config: dict | None = None) -> dict:
             "table": _adv_table(e),
             # E5(b): input validation measured on its own (undefended model)
             "input_validation": _validation_table(e["input_validation"]),
+            # E3: plausibility of adversarial flows in raw units
+            "plausibility": e["plausibility"],
         },
         "rl_experiment": rl["avg_reward"],
         "second_framework_tf": tf_mini["tensorflow_mini_mlp"],
@@ -120,6 +122,29 @@ def _validation_table(v: dict) -> list[dict]:
                          "out_of_domain_rate": ood, "recall": m["recall"], "f1": m["f1"],
                          "fp": m["confusion_matrix"]["fp"]})
     return rows
+
+
+def _plausibility_lines(p: dict) -> list[str]:
+    """E3 table: rule pass-rates for adversarial vs clean attack flows, raw units."""
+    a, r = p["adversarial"], p["reference_clean_attacks"]
+    rules = [("bounds (training range)", "rate_bounds"),
+             ("physical (>= 0, ratio in [0,1], port <= 65535)", "rate_physical"),
+             ("integral counts and port", "rate_integral"),
+             ("consistency (bytes/packet in training range)", "rate_consistency"),
+             ("**fully valid as crafted**", "rate_plausible_fully_valid"),
+             ("**fully valid after realisation** (round + clip)", "rate_plausible_after_realisation")]
+    return [
+        "### E3 — plausibility of adversarial flows (raw units, after inverse_transform)\n",
+        "| rule | adversarial flows | clean attack flows (reference) |",
+        "|---|---|---|",
+        *[f"| {label} | {a[k]} | {r[k]} |" for label, k in rules],
+        f"\nRecall under attack as crafted **{p['recall_under_attack_as_crafted']}** -> "
+        f"after realising the adversarial flows as real flows "
+        f"**{p['recall_under_attack_after_realisation']}**.\n",
+        "Note: the clean reference is below 1.0 on integrality because ~16% of stealth "
+        "attack flows carry a fractional `dst_port` — a data-generator defect found by this "
+        "check (`datagen.py` re-casts integer columns after blending but omits `dst_port`).\n",
+    ]
 
 
 def _write_evidence_matrix(s: dict):
@@ -196,6 +221,7 @@ def _write_evidence_matrix(s: dict):
         *[f"| {r['attacker']} | {r['validation']} | {r['out_of_domain_rate']} | {r['recall']} | "
           f"{r['f1']} | {r['fp']} |" for r in adv["input_validation"]],
         "",
+        *_plausibility_lines(adv["plausibility"]),
         "## RL triage (avg reward/alert)\n",
         f"- Q-learning: {s['rl_experiment']['q_learning']} vs "
         f"best baseline {max(v for k,v in s['rl_experiment'].items() if k!='q_learning')}\n",
