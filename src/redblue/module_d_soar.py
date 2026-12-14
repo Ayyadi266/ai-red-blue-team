@@ -18,6 +18,8 @@ import datetime as dt
 import json
 from dataclasses import asdict, dataclass, field
 
+import pandas as pd
+
 from .common import LOGS_DIR, REPORTS_DIR, ensure_dirs, get_logger
 
 log = get_logger("module_d")
@@ -32,6 +34,8 @@ class Alert:
     dst_port: int
     failed_logins: int
     playbook: str
+    flow_id: str = ""                                # original flow (traceability, D5)
+    flow_ts: str | None = None                       # when the flow was observed
     actions: list = field(default_factory=list)      # simulated actions
     justification: str = ""
     human_decision: str = "pending"                  # human-in-the-loop gate (D5)
@@ -114,15 +118,22 @@ def run(raw_test, proba, config, top_k: int | None = None) -> dict:
             dst_port=int(rows.loc[i, "dst_port"]),
             failed_logins=int(rows.loc[i, "failed_logins"]),
             playbook="",
+            flow_id=str(rows.loc[i, "flow_id"]) if "flow_id" in rows else f"row-{int(i)}",
+            flow_ts=(str(rows.loc[i, "ts"]) if "ts" in rows and pd.notna(rows.loc[i, "ts"])
+                     else None),
         )
         alert = route(alert)
         alert.simulated_result = "ticket created; containment proposed but NOT applied (simulation)"
         alerts.append(alert)
 
-        # D5 — one timestamped audit record per handled alert.
+        # D5 — one timestamped audit record per handled alert. Two clocks:
+        # "ts" = when SOAR handled it; "flow_ts" = when the flow itself was observed.
         audit.append({
             "ts": dt.datetime.now().isoformat(timespec="seconds"),
-            "event": f"flow #{int(i)} on port {alert.dst_port}/{alert.service}",
+            "flow_id": alert.flow_id,
+            "flow_ts": alert.flow_ts,
+            "event": (f"flow {alert.flow_id} observed {alert.flow_ts or 'n/a'} "
+                      f"on port {alert.dst_port}/{alert.service}"),
             "prediction": {"attack_proba": alert.attack_proba, "priority": alert.priority},
             "justification": alert.justification,
             "playbook": alert.playbook,

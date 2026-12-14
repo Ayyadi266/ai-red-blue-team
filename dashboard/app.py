@@ -90,9 +90,10 @@ with tab_soar:
     audit = LOGS / "soar_audit_log.jsonl"
     if audit.exists():
         recs = [json.loads(l) for l in audit.read_text(encoding="utf-8").splitlines()[:50]]
-        st.dataframe(pd.json_normalize(recs)[
-            ["ts", "event", "prediction.priority", "playbook", "human_decision"]],
-            width='stretch')
+        cols = ["ts", "flow_id", "flow_ts", "event", "prediction.priority", "playbook",
+                "human_decision"]
+        df_audit = pd.json_normalize(recs)
+        st.dataframe(df_audit[[c for c in cols if c in df_audit.columns]], width='stretch')
 
 # ---- Adversarial -----------------------------------------------------------
 with tab_adv:

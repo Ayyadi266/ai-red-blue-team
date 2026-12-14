@@ -75,6 +75,21 @@ def test_module_d_soar_is_simulated(dataset, small_config):
         {"suspicious_login_investigation", "network_anomaly_triage"})
 
 
+def test_audit_log_traces_back_to_original_flow(dataset, small_config):
+    """Audit #13: every alert carries the original flow_id and observation time."""
+    from redblue.module_d_soar import run
+
+    raw = dataset.raw_test.reset_index(drop=True)
+    assert {"flow_id", "ts"} <= set(raw.columns)
+    assert "flow_id" not in dataset.feature_names            # still never a feature
+    out = run(dataset.raw_test, np.ones(len(raw)), small_config)
+    known = dict(zip(raw["flow_id"], raw["ts"]))
+    for rec in out["audit"]:
+        assert rec["flow_id"] in known                       # traceable to a real flow
+        assert rec["flow_ts"] == known[rec["flow_id"]]       # with its observation time
+        assert rec["flow_id"] in rec["event"]
+
+
 def test_module_d_refuses_non_simulated(dataset, small_config):
     import copy
     import pytest

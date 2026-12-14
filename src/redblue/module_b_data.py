@@ -144,14 +144,21 @@ def prepare(config: dict, df: pd.DataFrame | None = None, save: bool = True) -> 
     y = df[dg.LABEL_COLUMN].to_numpy()
     cat = df[dg.CATEGORY_COLUMN].to_numpy()
     X = df[dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES]
+    # Identifiers travel WITH the split (never as features) so every alert can be
+    # traced back to its original flow (demo step 2 / D5, audit #13). A public
+    # dataset without them gets positional ids and no timestamp.
+    ids = pd.DataFrame({
+        "flow_id": df["flow_id"] if "flow_id" in df else df.index.astype(str),
+        "ts": df["ts"] if "ts" in df else pd.Series([None] * len(df), index=df.index),
+    })
 
     # B4: stratified split, test held out first, then validation from the rest.
     seed = config["seed"]
-    Xtr, Xte, ytr, yte, ctr, cte = train_test_split(
-        X, y, cat, test_size=config["data"]["test_size"], stratify=y, random_state=seed)
+    Xtr, Xte, ytr, yte, ctr, cte, idtr, idte = train_test_split(
+        X, y, cat, ids, test_size=config["data"]["test_size"], stratify=y, random_state=seed)
     val_frac = config["data"]["val_size"] / (1 - config["data"]["test_size"])
-    Xtr, Xva, ytr, yva, ctr, _ = train_test_split(
-        Xtr, ytr, ctr, test_size=val_frac, stratify=ytr, random_state=seed)
+    Xtr, Xva, ytr, yva, ctr, _, idtr, _ = train_test_split(
+        Xtr, ytr, ctr, idtr, test_size=val_frac, stratify=ytr, random_state=seed)
 
     _assert_no_leakage(Xtr, Xte)
 
@@ -175,6 +182,8 @@ def prepare(config: dict, df: pd.DataFrame | None = None, save: bool = True) -> 
     raw_test = Xte.copy()
     raw_test[dg.CATEGORY_COLUMN] = cte
     raw_test[dg.LABEL_COLUMN] = yte
+    raw_test["flow_id"] = idte["flow_id"].to_numpy()     # traceability only (D5)
+    raw_test["ts"] = idte["ts"].to_numpy()
 
     ds = Dataset(
         X_train=Xtr_t, X_val=Xva_t, X_test=Xte_t,
