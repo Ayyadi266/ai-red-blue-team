@@ -85,3 +85,9 @@ def test_module_e_attack_degrades_recall(dataset, small_config):
     assert res["undefended"]["recall_drop"] >= 0.0
     # defended model keeps clean recall usable (no collapse)
     assert res["defended_adversarial_training"]["clean"]["recall"] > 0.6
+    # E4 (audit #7): FNR and F1 are reported under attack, before and after defense
+    for model in ("undefended", "defended_adversarial_training"):
+        ua = res[model]["under_attack"]
+        assert {"recall", "false_negative_rate", "f1"} <= set(ua)
+        assert abs(ua["false_negative_rate"] - (1 - ua["recall"])) < 1e-3
+        assert ua["recall"] == res[model]["attack_recall_under_attack"]

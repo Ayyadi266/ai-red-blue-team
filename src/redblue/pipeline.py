@@ -72,6 +72,8 @@ def run_all(config: dict | None = None) -> dict:
             "defended_attack_recall_under_attack":
                 e["defended_adversarial_training"]["attack_recall_under_attack"],
             "recall_recovered": e["defended_adversarial_training"]["recall_recovered_vs_undefended"],
+            # E4: full metrics per condition (clean / under attack, before / after defense)
+            "table": _adv_table(e),
         },
         "rl_experiment": rl["avg_reward"],
         "second_framework_tf": tf_mini["tensorflow_mini_mlp"],
@@ -80,6 +82,22 @@ def run_all(config: dict | None = None) -> dict:
         json.dumps(summary, indent=2), encoding="utf-8")
     _write_evidence_matrix(summary)
     return summary
+
+
+def _adv_table(e: dict) -> list[dict]:
+    """Flatten Module E results into one row per condition (E4)."""
+    rows = []
+    for model_key, model_name in [("undefended", "undefended"),
+                                  ("defended_adversarial_training", "defended (adv. training)")]:
+        for cond in ("clean", "under_attack"):
+            m = e[model_key].get(cond)
+            if m is None:
+                continue
+            rows.append({"model": model_name, "condition": cond.replace("_", " "),
+                         "recall": m["recall"], "fnr": m["false_negative_rate"],
+                         "f1": m["f1"], "precision": m["precision"],
+                         "fp": m["confusion_matrix"]["fp"], "fn": m["confusion_matrix"]["fn"]})
+    return rows
 
 
 def _write_evidence_matrix(s: dict):
@@ -116,13 +134,15 @@ def _write_evidence_matrix(s: dict):
         f"- alerts handled: {s['module_d_soar']['total_alerts']} "
         f"(priority {s['module_d_soar']['by_priority']})",
         f"- playbooks: {s['module_d_soar']['by_playbook']}\n",
-        "## Module E — adversarial robustness (attack-class recall)\n",
-        "| condition | recall under attack |",
-        "|---|---|",
-        f"| undefended | {adv['undefended_attack_recall_under_attack']} |",
-        f"| defended (adversarial training) | {adv['defended_attack_recall_under_attack']} |",
+        "## Module E — adversarial robustness (E4: recall, FNR, F1 before/after defense)\n",
+        "Under attack = full test set with every attack flow replaced by its "
+        "adversarial version (benign flows untouched).\n",
+        "| model | condition | recall | FNR | F1 | precision | FP | FN |",
+        "|---|---|---|---|---|---|---|---|",
+        *[f"| {r['model']} | {r['condition']} | {r['recall']} | {r['fnr']} | {r['f1']} | "
+          f"{r['precision']} | {r['fp']} | {r['fn']} |" for r in adv["table"]],
         f"\nUndefended recall drop under attack: **{adv['undefended_recall_drop']}** · "
-        f"recovered by defense: **+{adv['recall_recovered']}**\n",
+        f"recovered by adversarial training: **+{adv['recall_recovered']}**\n",
         "## RL triage (avg reward/alert)\n",
         f"- Q-learning: {s['rl_experiment']['q_learning']} vs "
         f"best baseline {max(v for k,v in s['rl_experiment'].items() if k!='q_learning')}\n",

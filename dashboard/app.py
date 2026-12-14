@@ -91,6 +91,9 @@ with tab_adv:
     c2.metric("Defended under attack", e["defended_attack_recall_under_attack"])
     c3.metric("Recall recovered", f"+{e['recall_recovered']}")
     st.caption(f"Undefended recall drop under attack: {e['undefended_recall_drop']}")
+    if e.get("table"):
+        st.markdown("**E4 — rappel, FNR et F1, avant/après défense, propre et sous attaque**")
+        st.dataframe(pd.DataFrame(e["table"]), width='stretch')
 
 # ---- RL --------------------------------------------------------------------
 with tab_rl:

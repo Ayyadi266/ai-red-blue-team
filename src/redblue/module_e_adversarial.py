@@ -111,6 +111,18 @@ def _attack(clf, X, ds, config):
     return _project_valid(X_adv, ds)
 
 
+def _under_attack_metrics(clf, X_adv, atk_idx, ds) -> dict:
+    """E4 — full metrics on the test set where every attack flow is replaced by
+    its adversarial version (benign flows untouched).
+
+    Gives recall, FNR, F1, precision and FPR under attack, not just recall:
+    recall here is identical to recall on the attacked flows alone.
+    """
+    X = ds.X_test.copy()
+    X[atk_idx] = X_adv
+    return classification_metrics(ds.y_test, clf.predict(X).argmax(1))
+
+
 def run(ds, config) -> dict:
     """Full Module E: baseline -> attack (E4) -> defense (E5) -> re-evaluate (E6)."""
     ensure_dirs()
@@ -127,8 +139,8 @@ def run(ds, config) -> dict:
 
     # E4 — attack the undefended model, measure degradation on attack flows.
     X_adv = _attack(base, X_atk, ds, config)
-    adv_pred_undef = base.predict(X_adv).argmax(1)
-    recall_before = float((adv_pred_undef == 1).mean())   # recall on attacks only
+    adv_met_undef = _under_attack_metrics(base, X_adv, atk_idx, ds)
+    recall_before = adv_met_undef["recall"]
 
     # ---- E5 defense: adversarial training + input validation ---------------
     # Build adversarial training data from TRAIN attacks, add to the training set.
@@ -145,8 +157,8 @@ def run(ds, config) -> dict:
     # E6 — re-attack the DEFENDED model (honest evaluation: attack adapts).
     X_adv_def = _attack(defended, X_atk, ds, config)
     # Input validation is implicit: _project_valid already clipped to valid domain.
-    adv_pred_def = defended.predict(X_adv_def).argmax(1)
-    recall_after = float((adv_pred_def == 1).mean())
+    adv_met_def = _under_attack_metrics(defended, X_adv_def, atk_idx, ds)
+    recall_after = adv_met_def["recall"]
     clean_pred_def = defended.predict(ds.X_test).argmax(1)
     clean_met_def = classification_metrics(ds.y_test, clean_pred_def)
 
@@ -157,12 +169,14 @@ def run(ds, config) -> dict:
         "epsilon_fraction_of_range": config["adversarial"]["epsilon"],
         "undefended": {
             "clean": clean_met,
+            "under_attack": adv_met_undef,
             "attack_recall_clean": clean_met["recall"],
             "attack_recall_under_attack": round(recall_before, 4),
             "recall_drop": round(clean_met["recall"] - recall_before, 4),
         },
         "defended_adversarial_training": {
             "clean": clean_met_def,
+            "under_attack": adv_met_def,
             "attack_recall_clean": clean_met_def["recall"],
             "attack_recall_under_attack": round(recall_after, 4),
             "recall_recovered_vs_undefended": round(recall_after - recall_before, 4),
@@ -176,6 +190,11 @@ def run(ds, config) -> dict:
     log.info("E5/E6 defended: attack recall %.3f (clean) -> %.3f (under attack)  recovered +%.3f",
              clean_met_def["recall"], recall_after,
              result["defended_adversarial_training"]["recall_recovered_vs_undefended"])
+    log.info("E4 table            %8s %8s %8s %8s %6s", "recall", "FNR", "F1", "prec", "FP")
+    for name, m in [("undef clean", clean_met), ("undef attacked", adv_met_undef),
+                    ("defended clean", clean_met_def), ("defended attacked", adv_met_def)]:
+        log.info("  %-17s %8.3f %8.3f %8.3f %8.3f %6d", name, m["recall"],
+                 m["false_negative_rate"], m["f1"], m["precision"], m["confusion_matrix"]["fp"])
     return result
 
 
