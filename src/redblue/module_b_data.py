@@ -17,7 +17,9 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from . import datagen as dg
@@ -78,32 +80,33 @@ def quality_report(df: pd.DataFrame) -> dict:
 
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:
-    """Drop identifiers and exact feature-duplicates; impute missing numerics (B3/B5).
+    """Drop exact feature-duplicates before any split (B3/B5).
 
-    Identifiers (flow_id, ts) are removed so the model cannot memorise them (B5).
-    attack_cat is retained here only for reporting and is never fed as a feature.
+    Missing values are deliberately NOT filled here: imputation is a learned
+    statistic, so it lives in the preprocessor and is fit on the training split
+    only (B4, audit #11). Identifiers (flow_id, ts) are never used as features;
+    attack_cat is kept for reporting only.
     """
     feat = dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES
     before = len(df)
     df = df.drop_duplicates(subset=feat, keep="first").reset_index(drop=True)
     log.info("Removed %d exact feature-duplicate rows", before - len(df))
-
-    # Median imputation for numeric columns (computed on full frame here; the
-    # scaler below is still fit on train only — imputation of a handful of NaNs
-    # with the global median is a pragmatic, leakage-negligible choice we document).
-    for col in dg.NUMERIC_FEATURES:
-        if df[col].isna().any():
-            df[col] = df[col].fillna(df[col].median())
     return df
 
 
 def build_preprocessor() -> ColumnTransformer:
     """The single feature transform shared by Modules A, B (and so C, D, E).
 
-    Always fit it on a training split only (B4).
+    Numeric: median imputation then standardisation; categorical: one-hot.
+    Always fit it on a training split only (B4): the imputation medians and the
+    scaling statistics are then learned from training data alone.
     """
+    numeric = Pipeline([
+        ("impute", SimpleImputer(strategy="median")),
+        ("scale", StandardScaler()),
+    ])
     return ColumnTransformer([
-        ("num", StandardScaler(), dg.NUMERIC_FEATURES),
+        ("num", numeric, dg.NUMERIC_FEATURES),
         ("cat", OneHotEncoder(handle_unknown="ignore"), dg.CATEGORICAL_FEATURES),
     ])
 
@@ -114,9 +117,11 @@ def _assert_no_leakage(df_train, df_test):
     assert dg.CATEGORY_COLUMN not in (dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES), \
         "attack_cat (label-derived) must never be a feature"
     # Train/test must not share identical feature rows (would inflate scores).
+    # Hard failure, not just a log line (audit #11).
     feat = dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES
     merged = df_train[feat].merge(df_test[feat], how="inner")
     log.info("Train/test shared identical feature rows: %d", len(merged))
+    assert len(merged) == 0, f"B5 leakage: train and test share {len(merged)} identical rows"
 
 
 def prepare(config: dict, df: pd.DataFrame | None = None, save: bool = True) -> Dataset:
@@ -148,7 +153,7 @@ def prepare(config: dict, df: pd.DataFrame | None = None, save: bool = True) -> 
     Xtr, Xva, ytr, yva, ctr, _ = train_test_split(
         Xtr, ytr, ctr, test_size=val_frac, stratify=ytr, random_state=seed)
 
-    _assert_no_leakage(Xtr.assign(flow_id_dropped=0).drop(columns=["flow_id_dropped"]), Xte)
+    _assert_no_leakage(Xtr, Xte)
 
     # Fit transforms on TRAIN ONLY (B4).
     pre = build_preprocessor()
@@ -210,7 +215,9 @@ def _write_feature_dictionary(rep: dict):
         lines.append(f"| `{k}` | {v} |")
     lines += ["\n## Quality issues handled (B3/B5)\n",
               f"- exact feature-duplicate rows removed: {rep['n_duplicates_on_features']}",
-              f"- missing values imputed (median): {rep['missing_per_column']}",
+              f"- missing values: {rep['missing_per_column']} — median `SimpleImputer` "
+              "inside the preprocessor, fit on the training split only (B4)",
+              "- train/test identical-row check is a hard assert (B5)",
               "- identifiers `flow_id`, `ts` dropped before modelling (B5)",
               "- `attack_cat` kept for reporting only — never used as a feature (B5)",
               "- transforms fit on the training split only (B4)"]

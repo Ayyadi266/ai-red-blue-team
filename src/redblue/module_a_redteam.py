@@ -60,8 +60,9 @@ def run(config, df: pd.DataFrame | None = None) -> dict:
     if df is None:
         df = pd.read_csv(DATA_RAW / "lab_flows.csv")
 
-    # Reuse Module B's cleaning (dedup on features + imputation) BEFORE the split,
-    # so no identical flow can sit in both train and test (B5 / audit #10).
+    # Reuse Module B's cleaning (feature dedup) BEFORE the split, so no identical
+    # flow can sit in both train and test (B5 / audit #10). Imputation is done by
+    # Module B's preprocessor inside the pipeline, fit on train only (audit #11).
     n_raw = len(df)
     df = module_b_data.clean(df)
 
@@ -80,7 +81,10 @@ def run(config, df: pd.DataFrame | None = None) -> dict:
     classes = list(ai.named_steps["clf"].classes_)
 
     # ---- Rule baseline -----------------------------------------------------
-    rule_pred = Xte.apply(rule_based_classifier, axis=1).to_numpy()
+    # The rule reads raw values, so give it the same missing-value treatment as
+    # the AI pipeline: medians learned from the TRAINING split only.
+    Xte_rule = Xte.fillna(Xtr[dg.NUMERIC_FEATURES].median())
+    rule_pred = Xte_rule.apply(rule_based_classifier, axis=1).to_numpy()
 
     comparison = {
         "ai_assistant": {

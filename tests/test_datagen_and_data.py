@@ -46,3 +46,39 @@ def test_transforms_fit_on_train_only(dataset):
     # StandardScaler fit on train => train columns roughly zero-mean.
     num = len([n for n in dataset.feature_names if n.startswith("num__")])
     assert abs(dataset.X_train[:, :num].mean()) < 0.2
+
+
+def test_imputer_is_inside_preprocessor_and_fit_on_train(small_config):
+    """Audit #11: imputation is learned by the preprocessor, from train only."""
+    from redblue.module_b_data import clean, prepare
+
+    from sklearn.model_selection import train_test_split
+
+    df = dg.generate_dataset(small_config)                    # contains NaNs
+    cleaned = clean(df)
+    assert cleaned[dg.NUMERIC_FEATURES].isna().any().any()    # clean() no longer fills
+    ds = prepare(small_config, df=df, save=False)
+    assert not np.isnan(ds.X_train).any() and not np.isnan(ds.X_test).any()
+
+    # Rebuild the exact training split prepare() uses, then compare medians.
+    seed, d = small_config["seed"], small_config["data"]
+    X = cleaned[dg.NUMERIC_FEATURES + dg.CATEGORICAL_FEATURES]
+    y = cleaned[dg.LABEL_COLUMN].to_numpy()
+    Xtr, _, ytr, _ = train_test_split(X, y, test_size=d["test_size"], stratify=y, random_state=seed)
+    Xtr, _ = train_test_split(Xtr, test_size=d["val_size"] / (1 - d["test_size"]),
+                              stratify=ytr, random_state=seed)
+    imputer = ds.preprocessor.named_transformers_["num"].named_steps["impute"]
+    np.testing.assert_allclose(imputer.statistics_, Xtr[dg.NUMERIC_FEATURES].median().to_numpy())
+
+
+def test_shared_rows_check_is_a_hard_assert():
+    """Audit #11: identical train/test rows must raise, not just log."""
+    import pandas as pd
+    import pytest
+    from redblue.module_b_data import _assert_no_leakage
+
+    row = {c: 1 for c in dg.NUMERIC_FEATURES} | {"proto": "tcp", "service": "http"}
+    tr = pd.DataFrame([row, row | {"duration": 2}])
+    te = pd.DataFrame([row])
+    with pytest.raises(AssertionError, match="leakage"):
+        _assert_no_leakage(tr, te)
