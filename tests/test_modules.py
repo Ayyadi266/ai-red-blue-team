@@ -31,6 +31,21 @@ def test_module_c_supervised_reasonable(dataset, small_config):
     assert ((proba >= 0) & (proba <= 1)).all()
 
 
+def test_c3_unsupervised_inspection(dataset, small_config):
+    """Audit #12 / C3: unsupervised outputs come with inspected examples."""
+    from redblue.module_c_detection import TOP_N_ANOMALIES, train_unsupervised
+
+    res = train_unsupervised(dataset, small_config)
+    insp = res["inspection"]
+    top = insp["isolation_forest_top_anomalies"]
+    assert len(top) == TOP_N_ANOMALIES
+    assert [r["anomaly_score"] for r in top] == sorted(r["anomaly_score"] for r in top)
+    assert all("true_category" in r for r in top)
+    comp = insp["kmeans_cluster_composition"]
+    assert sum(c["n"] for c in comp.values()) == len(dataset.y_test)   # every test flow counted
+    assert "semi-supervised" in res["kmeans"]["model"]
+
+
 def test_r2_leave_one_scenario_out(small_config):
     """Audit #1 / R2: each Red scenario is evaluated without being in training."""
     from redblue import datagen as dg

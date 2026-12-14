@@ -61,6 +61,18 @@ with tab_det:
             "LR rappel jamais vu": r["logreg"]["recall_unseen"],
             "RF FPR bénin": r["random_forest"]["fpr_benign"],
         } for sc, r in loso.items()]), width='stretch')
+    insp = det.get("unsupervised_inspection")
+    if insp:
+        with st.expander("C3 — inspection des sorties non supervisées (signal, pas verdict)"):
+            st.caption("K-Means est semi-supervisé : ses clusters sont nommés à partir des "
+                       "étiquettes d'entraînement. Isolation Forest est non supervisé.")
+            st.write("Part d'attaques réelles parmi les flux les plus anormaux :",
+                     insp["isolation_forest_attack_share"])
+            st.dataframe(pd.DataFrame(insp["isolation_forest_top_anomalies"]), width='stretch')
+            st.dataframe(pd.DataFrame([{"cluster": c, "nommé": v["labelled_as"], "n": v["n"],
+                                        **v["by_attack_cat"]}
+                                       for c, v in insp["kmeans_cluster_composition"].items()]
+                                      ).fillna(0), width='stretch')
     cols = st.columns(3)
     for col, img in zip(cols, ["cm_rf.png", "cm_mlp.png", "cm_logreg.png"]):
         if (FIGURES / img).exists():

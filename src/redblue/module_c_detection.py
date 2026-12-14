@@ -124,8 +124,20 @@ def train_supervised(ds, config):
 # --------------------------------------------------------------------------- #
 # Unsupervised models (signals, not verdicts — C3)                             #
 # --------------------------------------------------------------------------- #
+TOP_N_ANOMALIES = 15
+_INSPECT_COLS = ["proto", "service", "dst_port", "src_pkts", "src_bytes",
+                 "failed_logins", "syn_ratio", "conn_count"]
+
+
 def train_unsupervised(ds, config):
-    """Fit Isolation Forest + K-Means on benign-ish train data; evaluate as signals."""
+    """Fit Isolation Forest + K-Means on the training split; evaluate as signals.
+
+    Both are fit on the full training split (benign AND attack flows) without
+    labels. Isolation Forest is fully unsupervised. K-Means is
+    **semi-supervised**: clustering ignores labels, but each cluster is then
+    *named* attack/benign from the training labels (attack rate >= 0.5), so its
+    scores are not those of a purely unsupervised detector (C3).
+    """
     iso = IsolationForest(
         contamination=config["detection"]["isoforest_contamination"],
         random_state=config["seed"], n_jobs=-1)
@@ -142,12 +154,53 @@ def train_unsupervised(ds, config):
     # is only a heuristic signal; we state this explicitly and still measure it).
     attack_rate = {c: ds.y_train[train_clusters == c].mean() for c in range(km.n_clusters)}
     anomalous = {c for c, r in attack_rate.items() if r >= 0.5}
-    km_pred = np.array([1 if c in anomalous else 0 for c in km.predict(ds.X_test)])
-    km_met = classification_metrics(ds.y_test, km_pred) | {"model": "K-Means (signal)"}
+    test_clusters = km.predict(ds.X_test)
+    km_pred = np.array([1 if c in anomalous else 0 for c in test_clusters])
+    km_met = classification_metrics(ds.y_test, km_pred) | {"model": "K-Means (signal, semi-supervised)"}
     joblib.dump(km, MODELS_DIR / "kmeans.joblib")
 
+    inspection = _inspect_unsupervised(ds, iso, test_clusters, anomalous)
     return {"isolation_forest": iso_met, "kmeans": km_met,
-            "kmeans_cluster_attack_rate": {int(k): round(float(v), 3) for k, v in attack_rate.items()}}
+            "kmeans_cluster_attack_rate": {int(k): round(float(v), 3) for k, v in attack_rate.items()},
+            "inspection": inspection}
+
+
+def _inspect_unsupervised(ds, iso, test_clusters, anomalous) -> dict:
+    """C3 — look at actual examples, not just scores.
+
+    * the TOP_N most anomalous test flows by Isolation Forest score, with their
+      true category and key raw features (an anomaly is a lead, not a verdict);
+    * the share of real attacks among the top 15 / 50 / 100 anomalies;
+    * each K-Means cluster's composition by true attack_cat on the test split.
+    """
+    scores = iso.score_samples(ds.X_test)          # lower = more anomalous
+    order = np.argsort(scores)
+    raw = ds.raw_test.reset_index(drop=True)
+    cats = np.asarray(ds.cat_test)
+
+    top = []
+    for rank, i in enumerate(order[:TOP_N_ANOMALIES], 1):
+        row = {"rank": rank, "anomaly_score": round(float(scores[i]), 4),
+               "true_category": str(cats[i]), "is_attack": int(ds.y_test[i])}
+        for c in _INSPECT_COLS:
+            v = raw.loc[i, c]
+            row[c] = v if isinstance(v, str) else (None if pd.isna(v) else round(float(v), 3))
+        top.append(row)
+
+    attack_share = {f"top_{k}": round(float(ds.y_test[order[:k]].mean()), 3)
+                    for k in (TOP_N_ANOMALIES, 50, 100)}
+    attack_share["base_rate"] = round(float(ds.y_test.mean()), 3)
+
+    comp = pd.crosstab(pd.Series(test_clusters, name="cluster"), pd.Series(cats, name="attack_cat"))
+    composition = {
+        int(c): {"labelled_as": "attack" if c in anomalous else "benign",
+                 "n": int(comp.loc[c].sum()),
+                 "by_attack_cat": {k: int(v) for k, v in comp.loc[c].items() if v}}
+        for c in comp.index
+    }
+    return {"isolation_forest_top_anomalies": top,
+            "isolation_forest_attack_share": attack_share,
+            "kmeans_cluster_composition": composition}
 
 
 # --------------------------------------------------------------------------- #
@@ -218,9 +271,10 @@ def run(ds, config, raw_df: pd.DataFrame | None = None) -> dict:
 
     comparison = {
         "supervised": sup,
-        "unsupervised": {k: v for k, v in unsup.items() if k != "kmeans_cluster_attack_rate"},
+        "unsupervised": {k: unsup[k] for k in ("isolation_forest", "kmeans")},
         "neural_network": {"mlp": mlp_met},
         "kmeans_cluster_attack_rate": unsup["kmeans_cluster_attack_rate"],
+        "unsupervised_inspection": unsup["inspection"],
         "leave_one_scenario_out": loso,
     }
     (REPORTS_DIR / "module_c_results.json").write_text(

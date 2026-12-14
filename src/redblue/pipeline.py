@@ -18,6 +18,8 @@ import json
 from .common import (REPORTS_DIR, DATA_RAW, ensure_dirs, get_logger, load_config,
                      set_seed)
 
+from .module_c_detection import TOP_N_ANOMALIES as TOP_N  # noqa: E402
+
 log = get_logger("pipeline")
 
 
@@ -135,6 +137,28 @@ def _write_evidence_matrix(s: dict):
               det["neural_network"]["mlp"]]:
         lines.append(f"| {r['model']} | {r['precision']} | {r['recall']} | "
                      f"{r['f1']} | {r['false_negative_rate']} |")
+    insp = det.get("unsupervised_inspection")
+    if insp:
+        share = insp["isolation_forest_attack_share"]
+        lines += [
+            "\n## C3 — inspection of unsupervised outputs (signals, not verdicts)\n",
+            "K-Means is **semi-supervised**: clusters are named attack/benign from training "
+            "labels. Isolation Forest is fully unsupervised.\n",
+            f"Share of real attacks among the most anomalous test flows: top {TOP_N} = "
+            f"**{share[f'top_{TOP_N}']}**, top 50 = {share['top_50']}, top 100 = "
+            f"{share['top_100']} (base rate {share['base_rate']}).\n",
+            "| rank | score | true category | service | dst_port | src_pkts | failed_logins | syn_ratio |",
+            "|---|---|---|---|---|---|---|---|",
+            *[f"| {r['rank']} | {r['anomaly_score']} | {r['true_category']} | {r['service']} | "
+              f"{r['dst_port']} | {r['src_pkts']} | {r['failed_logins']} | {r['syn_ratio']} |"
+              for r in insp["isolation_forest_top_anomalies"]],
+            "\n**K-Means cluster composition (test split, by true category)**\n",
+            "| cluster | labelled as | n | composition |",
+            "|---|---|---|---|",
+            *[f"| {c} | {v['labelled_as']} | {v['n']} | "
+              + ", ".join(f"{k} {n}" for k, n in v["by_attack_cat"].items()) + " |"
+              for c, v in insp["kmeans_cluster_composition"].items()],
+        ]
     lines += [
         "\n## R2 — leave-one-scenario-out (scenario never seen in training)\n",
         "Each Red scenario is removed entirely from training, then the detector is "
