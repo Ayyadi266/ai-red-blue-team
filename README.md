@@ -126,14 +126,60 @@ the dashboard and the tests.
 
 ## Results (default config, seed 42)
 
-See `outputs/reports/evidence_matrix.md` after a run. Typical figures:
+Full figures in `outputs/reports/evidence_matrix.md` after a run (`run_demo.py`,
+about 45 s on CPU). Reference run:
 
-- Detection: Random Forest F1 ≈ 0.998, PyTorch MLP F1 ≈ 0.995, Logistic Regression
-  baseline F1 ≈ 0.98; unsupervised signals clearly weaker (Isolation Forest, K-Means).
-- AI assistant macro-F1 ≈ 0.996 vs rule baseline ≈ 0.88.
-- Adversarial (PGD, ε = 0.10 of feature range): attack-class recall drops from
-  ≈ 0.99 to ≈ 0.72 undefended; adversarial training recovers part of it while
-  keeping clean recall ≈ 0.99.
-- RL triage beats every fixed/rule baseline on average reward.
+**Detection (random split, 2,202 test flows)** — Random Forest F1 0.998 (FNR 0.5 %),
+PyTorch MLP F1 0.995, Logistic Regression baseline F1 0.981, Keras MLP F1 0.987.
+Unsupervised signals are weaker: Isolation Forest F1 0.664, K-Means F1 0.821
+(K-Means is **semi-supervised**: its clusters are named from training labels).
 
-Numbers are reproducible from `config.yaml` (fixed seed).
+**R2 — scenario never seen in training (leave-one-scenario-out).** The random split
+hides the real weakness. Random Forest recall on a scenario absent from training:
+
+| held-out scenario | recall when seen | recall when **never seen** |
+|---|---|---|
+| bruteforce | 1.000 | 0.995 |
+| recon | 1.000 | 0.999 |
+| dos | 1.000 | 0.902 |
+| web_attack | 0.967 | **0.674** |
+
+**Module A** — AI assistant macro-F1 0.996 vs hand-written rule 0.868, measured after
+removing 155 duplicate flows before the split (0 rows shared between train and test).
+
+**Module D** — 398 simulated alerts (388 high, 10 medium), 0 actions applied.
+
+**Module E — adversarial robustness** (PGD, ε = 0.10 of each feature's range):
+
+| model | condition | recall | FNR | F1 | precision | false positives |
+|---|---|---|---|---|---|---|
+| undefended | clean | 0.995 | 0.5 % | 0.996 | 0.998 | 1 |
+| undefended | under attack | 0.723 | 27.7 % | 0.838 | 0.997 | 1 |
+| adversarial training | clean | 0.990 | 1.0 % | 0.982 | **0.973** | **11** |
+| adversarial training | under attack | 0.751 | 24.9 % | 0.844 | 0.965 | 11 |
+
+Read this honestly:
+- **Adversarial training is a partial defense with a real cost.** It recovers only
+  +0.027 of recall under attack, and it *degrades clean detection*: precision falls
+  from 0.998 to 0.973 and false positives rise from 1 to 11 (F1 0.996 → 0.982).
+- **Input validation is a separate defense, measured on its own** (`InputValidator`,
+  applied at inference to the undefended model). Against a naive attacker who leaves
+  the training domain (97 % of its flows), recall goes 0.372 with no validation →
+  0.723 with *clip* → 1.000 with *reject* (fail-closed). Against the domain-aware
+  attacker it changes nothing (0 % out of domain, recall stays 0.723): validation
+  forces the attacker into the valid domain but cannot stop one already inside it.
+  Its clean cost is small (0.18 % of clean flows out of domain, +1 false positive
+  with *reject*).
+- **Plausibility (E3).** Only 2.2 % of adversarial flows are fully valid as crafted
+  (mostly non-integer counts); once rounded and clipped into real flows, 49.9 % are
+  valid and evasion is unchanged (recall still 0.723).
+
+**RL triage** — Q-learning 1.711 average reward per alert vs 1.140 for the best fixed rule.
+
+**Known data defect (not yet fixed).** The plausibility check found that ~16 % of
+attack flows carry a fractional `dst_port`: `datagen.py` re-casts integer columns
+after stealth blending but omits `dst_port`. Fixing it changes the dataset and
+therefore every figure above, so it is left for a separate, approved change.
+
+Numbers are reproducible from `config.yaml` (fixed seed 42). The test suite (21 tests)
+runs in an isolated temp directory and never overwrites `outputs/`.
