@@ -1,6 +1,6 @@
 """Module D — SOAR: orchestration and response (simulated).
 
-Owner: Blue Team (Haytam Lzaar).
+Owner: Blue Team (MOHAMMED AYYADI).
 
   D1 ingest alerts produced by the detection module (Module C probabilities)
   D2 attach a documented priority to each alert (score-based)

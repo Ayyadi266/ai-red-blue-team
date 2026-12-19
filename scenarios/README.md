@@ -1,6 +1,6 @@
 # Red-Team scenario sheets (Annexe B)
 
-Owner: Red Team — Mohammed Ayyadi, Soufian Lahfia.
+Owner: Red Team — MOHAMMED AYYADI.
 
 Each sheet documents one **authorized** lab scenario before any test is run
 (requirement A3 and section 3). Scenarios are *simulated* by `src/redblue/datagen.py`,

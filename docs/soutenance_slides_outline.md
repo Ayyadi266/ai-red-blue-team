@@ -1,6 +1,6 @@
 # Soutenance — slide outline (10–15 slides, §12)
 
-1. **Title** — AI Red Team & Blue Team · team (Ayyadi, Lahfia — Red; Lzaar — Blue).
+1. **Title** — AI Red Team & Blue Team · MOHAMMED AYYADI.
 2. **Problem & problématique** — rule/signature limits; AI helps but is itself
    attackable (§1).
 3. **Safety first** — isolated synthetic lab, simulation-by-default, no secrets (§3).

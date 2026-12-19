@@ -1,6 +1,6 @@
 """Lab trace generator — Red-Team scenario simulators (Module A / B1 foundation).
 
-Owner: Red Team (Mohammed Ayyadi, Soufian Lahfia).
+Owner: Red Team (MOHAMMED AYYADI).
 
 Each function below *simulates* one authorized lab scenario and emits network-flow
 records with the same tabular schema as public IDS datasets (UNSW-NB15 style).

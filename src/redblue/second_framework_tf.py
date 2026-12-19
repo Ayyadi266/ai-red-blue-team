@@ -1,6 +1,6 @@
 """Second-framework mini-example — TensorFlow / Keras (section 7.7).
 
-Owner: Red Team (Mohammed Ayyadi, Soufian Lahfia).
+Owner: Red Team (MOHAMMED AYYADI).
 
 The main MLP is implemented in PyTorch (Module C, Blue Team). To cover the second
 framework without maintaining two full systems, this is a small, self-contained

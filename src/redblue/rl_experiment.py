@@ -1,6 +1,6 @@
 """Mini reinforcement-learning experiment (section 7.6).
 
-Owner: Blue Team (Haytam Lzaar).
+Owner: Blue Team (MOHAMMED AYYADI).
 
 A small, fully simulated triage environment: for each incoming alert the agent
 chooses among {ignore, analyze, escalate}. States are discrete (severity,

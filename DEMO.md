@@ -1,7 +1,7 @@
 ====================================================================
   DEMO RUNBOOK — PRESENTATION DAY
   Projet : AI-Powered Red Team & Blue Team (EMSI, 5e annee CIR)
-  Equipe : Mohammed Ayyadi + Soufian Lahfia (Red) · Haytam Lzaar (Blue)
+  Auteur : MOHAMMED AYYADI
 ====================================================================
 
 Everything below runs on the ISOLATED SYNTHETIC LAB. No real target, no

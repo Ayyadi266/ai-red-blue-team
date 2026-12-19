@@ -1,6 +1,6 @@
 """Module C — Blue Team intelligent detection.
 
-Owner: Blue Team (Haytam Lzaar).
+Owner: Blue Team (MOHAMMED AYYADI).
 
   Supervised   : Logistic Regression (baseline) + Random Forest   (C)
   Unsupervised : K-Means + Isolation Forest, with anomaly analysis (C)

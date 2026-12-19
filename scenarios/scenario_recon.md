@@ -1,7 +1,7 @@
 # Scenario 1 — Authorized reconnaissance (Annexe B)
 
 - **ID:** A1-recon
-- **Owner:** Red Team (Mohammed Ayyadi, Soufian Lahfia)
+- **Owner:** Red Team (MOHAMMED AYYADI)
 - **Status:** authorized — isolated lab only
 
 ## Hypothesis

@@ -1,6 +1,6 @@
 """Module B — Collection, preparation and data quality.
 
-Owner: Blue Team (Haytam Lzaar). Raw lab logs are produced by the Red Team
+Owner: Blue Team (MOHAMMED AYYADI). Raw lab logs are produced by the Red Team
 (datagen.py), which plays the role of "logs provided by the Red pair" (B1).
 
 Covers:

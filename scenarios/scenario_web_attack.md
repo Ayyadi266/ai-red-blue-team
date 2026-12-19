@@ -1,7 +1,7 @@
 # Scenario 4 — HTTP tests on local vulnerable app (Annexe B)
 
 - **ID:** A1-web_attack
-- **Owner:** Red Team (Mohammed Ayyadi, Soufian Lahfia)
+- **Owner:** Red Team (MOHAMMED AYYADI)
 - **Status:** authorized — isolated lab only
 
 ## Hypothesis

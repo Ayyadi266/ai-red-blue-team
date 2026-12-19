@@ -59,7 +59,7 @@
 \usepackage[hidelinks,pdfusetitle]{hyperref}
 \hypersetup{
   pdftitle={AI-Powered Red Team \& Blue Team -- Rapport technique},
-  pdfauthor={Mohammed Ayyadi, Soufian Lahfia, Haytam Lzaar},
+  pdfauthor={MOHAMMED AYYADI},
   pdfsubject={Projet de fin de module -- IA pour la cybersecurite (EMSI)},
 }
 
@@ -241,17 +241,10 @@
 
 \vspace{1.4cm}
 \begin{center}
-\begin{tabular}{@{}p{0.43\textwidth}p{0.43\textwidth}@{}}
-  \begin{tcolorbox}[colback=redlight,colframe=redteam,arc=2pt,boxrule=0.6pt,
-      title=\sffamily\bfseries Binôme Red Team,fonttitle=\sffamily\bfseries]
-    \sffamily Mohammed \textsc{Ayyadi}\\ Soufian \textsc{Lahfia}
+\begin{tcolorbox}[colback=redlight,colframe=redteam,arc=2pt,boxrule=0.6pt,width=0.5\textwidth,
+      title=\sffamily\bfseries Réalisé par,fonttitle=\sffamily\bfseries]
+    \centering\sffamily MOHAMMED AYYADI
   \end{tcolorbox}
-  &
-  \begin{tcolorbox}[colback=bluelight,colframe=blueteam,arc=2pt,boxrule=0.6pt,
-      title=\sffamily\bfseries Blue Team,fonttitle=\sffamily\bfseries]
-    \sffamily Haytam \textsc{Lzaar}\\ \phantom{x}
-  \end{tcolorbox}
-\end{tabular}
 \end{center}
 
 \vfill
@@ -296,7 +289,7 @@ données. Ce projet construit, dans un laboratoire isolé et autorisé, une cha�
 complète \enquote{tester $\rightarrow$ détecter $\rightarrow$ répondre
 $\rightarrow$ résister} où l'intelligence artificielle est utilisée des deux côtés.
 
-Le binôme \red{} simule quatre scénarios offensifs autorisés (reconnaissance,
+La \red{} simule quatre scénarios offensifs autorisés (reconnaissance,
 connexions SSH échouées, rafale de trafic anormal, tests HTTP) qui produisent un
 jeu de données de flux réseau construit par l'équipe ($11\,165$ flux). Un assistant
 IA classe les observations et priorise les scénarios ; il atteint un F1 macro de
@@ -677,14 +670,11 @@ Tests              & pytest                   & 12 tests, dont les invariants de
 \end{tabularx}
 \end{table}
 
-\section{Organisation de l'équipe}
+\section{Organisation du projet}
 
-Le cahier des charges prévoit des équipes de quatre (deux binômes). Notre équipe
-compte \textbf{trois membres} : un binôme \red{} et une \blue{} assurée par un seul
-membre. La charge Blue (modules B, C, D, E5--E6 et RL) est donc concentrée sur une
-personne, tandis que le binôme Red prend une part plus importante des tâches
-communes d'intégration. Le détail figure dans la fiche de contributions
-(annexe~\ref{ann:contrib}).
+Le projet est réalisé par MOHAMMED AYYADI, qui assure les deux rôles : \red{}
+(attaque autorisée) et \blue{} (détection, réponse, défense). Le détail figure dans
+la fiche de contributions (annexe~\ref{ann:contrib}).
 
 \begin{table}[H]
 \centering
@@ -693,9 +683,9 @@ communes d'intégration. Le détail figure dans la fiche de contributions
 \small
 \begin{tabularx}{\textwidth}{@{}p{3.1cm} Y Y@{}}
 \toprule
- & \textcolor{redteam}{\textbf{Binôme Red Team}} & \textcolor{blueteam}{\textbf{Blue Team}} \\
+ & \textcolor{redteam}{\textbf{Red Team}} & \textcolor{blueteam}{\textbf{Blue Team}} \\
 \midrule
-Membres     & Mohammed Ayyadi, Soufian Lahfia & Haytam Lzaar \\
+Auteur      & MOHAMMED AYYADI & MOHAMMED AYYADI \\
 Mission     & Attaquer dans le cadre autorisé et éprouver le système &
               Détecter, prioriser et répondre aux incidents \\
 Modules     & A ; E1--E4 ; générateur de traces ; mini-exemple TensorFlow &
@@ -711,14 +701,14 @@ Livrables   & Fiches scénario, traces, rapport de robustesse côté attaque &
 \subsection{Règles de coopération}
 
 \begin{itemize}
-  \item[\req{R1}] Le binôme Red livre à la Blue Team des scénarios documentés et des
+  \item[\req{R1}] La Red Team livre à la Blue Team des scénarios documentés et des
         traces (générateur \code{datagen.py} et fiches annexe B).
   \item[\req{R2}] Les détecteurs sont évalués sur un jeu de test tenu à l'écart,
         jamais utilisé pour l'entraînement ni pour l'ajustement des transformations.
   \item[\req{R3}] Une boucle d'amélioration complète est documentée : Red attaque,
         Blue mesure et corrige, Red réattaque le modèle défendu (chapitre~\ref{ch:adv}).
-  \item[\req{R4}] Chaque membre est capable d'expliquer le travail de l'autre binôme.
-  \item[\req{R5}] La répartition du travail est tracée dans la fiche de contributions.
+  \item[\req{R4}] L'auteur est capable d'expliquer le travail des deux rôles.
+  \item[\req{R5}] Le travail réalisé est tracé dans la fiche de contributions.
 \end{itemize}
 
 \subsection{Planification sur huit semaines}
@@ -895,7 +885,7 @@ règle garde un avantage d'explicabilité, ce qui justifie de la conserver comme
 \section{Source et dictionnaire des variables (B1, B2)}
 
 Le jeu de données retenu est \textbf{construit par l'équipe} (option explicitement
-prévue par B1) à partir des générateurs du binôme Red. Ce choix garantit trois
+prévue par B1) à partir des générateurs de la Red Team. Ce choix garantit trois
 propriétés : l'isolement total du laboratoire, la reproductibilité à partir d'une
 graine, et un lien narratif direct entre les scénarios Red et les données Blue. Les
 jeux publics UNSW-NB15~\cite{moustafa2015} et CIC-IDS2017~\cite{sharafaldin2018}
@@ -1461,9 +1451,9 @@ résultat défendable. Les pistes d'amélioration sont listées au chapitre~\ref
 \end{lessonbox}
 
 \paragraph{Boucle d'amélioration Red $\rightarrow$ Blue $\rightarrow$ Red (R3).}
-Le module E matérialise la boucle exigée par le cahier des charges : le binôme Red
+Le module E matérialise la boucle exigée par le cahier des charges : la Red Team
 produit les perturbations (E1--E4), la Blue Team mesure la chute et met en place la
-défense (E5), puis le binôme Red réattaque le modèle défendu (E6).
+défense (E5), puis la Red Team réattaque le modèle défendu (E6).
 
 \paragraph{Note sur l'outillage (E6).} Une première version fixait $\varepsilon_j = 0$
 sur les variables catégorielles pour les figer, ce qu'ART refuse (le pas doit être
@@ -1558,7 +1548,7 @@ de les calibrer avec les analystes.
 
 \section{Second framework : TensorFlow/Keras (§\,7.7)}
 
-Le MLP principal étant en PyTorch, le binôme Red a reproduit un mini-classifieur en
+Le MLP principal étant en PyTorch, la Red Team a reproduit un mini-classifieur en
 TensorFlow/Keras sur les mêmes données préparées, sans maintenir deux systèmes
 complets : architecture $18 \rightarrow 32 \rightarrow 16 \rightarrow 1$ (sigmoïde),
 Adam, 15 époques, poids de classe identiques.
@@ -1726,7 +1716,7 @@ offensive, préparation des données, détection, réponse simulée et évaluati
 robustesse, dans un laboratoire entièrement isolé.
 
 Les résultats répondent à la problématique sur ses quatre volets. \emph{L'IA assiste
-les tests offensifs} : l'assistant du binôme Red surpasse nettement une règle
+les tests offensifs} : l'assistant de la Red Team surpasse nettement une règle
 manuelle (F1 macro $0{,}996$ contre $0{,}883$) et priorise les scénarios. \emph{L'IA
 détecte les menaces} : la forêt aléatoire et le MLP atteignent un F1 de $0{,}998$ et
 $0{,}995$, tandis que les détecteurs non supervisés jouent leur rôle de signal
@@ -1863,7 +1853,7 @@ C.~J.~C.~H.~Watkins et P.~Dayan.
 \small
 \begin{tabularx}{\linewidth}{@{}p{3.2cm} Y@{}}
 \textbf{Identifiant} & A1-bruteforce \\
-\textbf{Responsables} & Binôme Red Team (M.~Ayyadi, S.~Lahfia) \\
+\textbf{Responsables} & MOHAMMED AYYADI \\
 \textbf{Statut} & Autorisé — laboratoire isolé uniquement \\[4pt]
 \textbf{Hypothèse} & Une tentative de connexion par dictionnaire contre SSH produit
   des flux d'authentification courts et répétés sur le port 22, avec un nombre élevé
@@ -1891,26 +1881,26 @@ format dans le dossier \code{scenarios/} du dépôt.
 
 \begin{table}[H]
 \centering
-\caption{Répartition des contributions par membre}
+\caption{Contributions}
 \label{tab:contrib}
 \small
-\begin{tabularx}{\textwidth}{@{}Y C C C@{}}
+\begin{tabularx}{\textwidth}{@{}Y C@{}}
 \toprule
-\textbf{Domaine} & \textcolor{redteam}{\textbf{M.~Ayyadi}} & \textcolor{redteam}{\textbf{S.~Lahfia}} & \textcolor{blueteam}{\textbf{H.~Lzaar}} \\
+\textbf{Domaine} & \textbf{MOHAMMED AYYADI} \\
 \midrule
-Architecture et périmètre (commun)            & co-pilote & co-pilote & co-pilote \\
-Générateur de traces (\code{datagen.py})      & pilote    & appui     & --- \\
-Fiches scénario (A3)                          & appui     & pilote    & --- \\
-Module A — assistant et règle (A2, A4)        & pilote    & appui     & --- \\
-Module B — données et qualité                 & ---       & ---       & pilote \\
-Module C — détection                          & ---       & ---       & pilote \\
-Module D — SOAR et audit                      & ---       & ---       & pilote \\
-Module E1--E4 — attaque adversariale          & pilote    & co-pilote & --- \\
-Module E5--E6 — défense et réévaluation       & appui     & ---       & pilote \\
-Mini-expérience RL (§\,7.6)                   & ---       & ---       & pilote \\
-Mini-exemple TensorFlow (§\,7.7)              & pilote    & appui     & --- \\
-Tableau de bord et intégration (commun)       & co        & co        & co \\
-Rapport, soutenance, démonstration (commun)   & co        & co        & co \\
+Architecture et périmètre (commun)            & réalisé \\
+Générateur de traces (\code{datagen.py})      & réalisé \\
+Fiches scénario (A3)                          & réalisé \\
+Module A — assistant et règle (A2, A4)        & réalisé \\
+Module B — données et qualité                 & réalisé \\
+Module C — détection                          & réalisé \\
+Module D — SOAR et audit                      & réalisé \\
+Module E1--E4 — attaque adversariale          & réalisé \\
+Module E5--E6 — défense et réévaluation       & réalisé \\
+Mini-expérience RL (§\,7.6)                   & réalisé \\
+Mini-exemple TensorFlow (§\,7.7)              & réalisé \\
+Tableau de bord et intégration (commun)       & réalisé \\
+Rapport, soutenance, démonstration (commun)   & réalisé \\
 \bottomrule
 \end{tabularx}
 \end{table}

@@ -1,7 +1,7 @@
 # Scenario 3 — Anomalous pre-recorded traffic burst (Annexe B)
 
 - **ID:** A1-dos
-- **Owner:** Red Team (Mohammed Ayyadi, Soufian Lahfia)
+- **Owner:** Red Team (MOHAMMED AYYADI)
 - **Status:** authorized — isolated lab, pre-recorded trace only
 - **A1 list item:** « trafic anormal préenregistré ». The label `dos` is an internal
   short name for this item only: no live denial-of-service is run, no load is

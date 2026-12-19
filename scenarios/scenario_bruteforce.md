@@ -1,7 +1,7 @@
 # Scenario 2 — Simulated failed SSH logins (Annexe B)
 
 - **ID:** A1-bruteforce
-- **Owner:** Red Team (Mohammed Ayyadi, Soufian Lahfia)
+- **Owner:** Red Team (MOHAMMED AYYADI)
 - **Status:** authorized — isolated lab only
 
 ## Hypothesis

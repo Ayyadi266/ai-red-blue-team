@@ -1,6 +1,6 @@
 """Module A — AI-assisted Red Team.
 
-Owner: Red Team (Mohammed Ayyadi, Soufian Lahfia).
+Owner: Red Team (MOHAMMED AYYADI).
 
 Objective: show a real AI contribution to preparing/analysing authorized tests.
   A1 two authorized scenarios (here four are simulated; see scenarios/*.md)

@@ -10,18 +10,10 @@ SOAR response, and both teams measure and defend against adversarial attacks.
 > inside this repo. No real target, no network action, no secrets, no personal data.
 > All SOAR responses are **simulated by default** and gated behind human validation.
 
-## Team
+## Author
 
-| Member | Pair | Main modules |
-|---|---|---|
-| Mohammed Ayyadi | Red Team | A, E1–E4, lab trace generator, second framework (TF) |
-| Soufian Lahfia | Red Team | A, E1–E4, scenario sheets, adversarial attack |
-| Haytam Lzaar | Blue Team (solo) | B, C, D, E5–E6, RL experiment |
-
-> The brief assumes a 2+2 split; this team has **3 members**, so the Blue Team is
-> held by one person (modules B, C, D, E5–E6 and RL) while the Red pair takes on
-> more of the shared integration work to balance the load; the contribution sheet
-> (`docs/fiche_contributions.md`) records the actual division.
+**MOHAMMED AYYADI** — Red Team and Blue Team: modules A, B, C, D, E1–E6, lab trace
+generator, RL experiment and second framework (TF).
 
 ## Quick start
 
